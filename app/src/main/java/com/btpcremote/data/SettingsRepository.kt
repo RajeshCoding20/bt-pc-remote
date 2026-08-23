@@ -1,0 +1,203 @@
+﻿package com.btpcremote.data
+
+import android.content.Context
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import java.util.UUID
+
+private val Context.dataStore by preferencesDataStore(name = "app_settings")
+
+/** Persisted user preferences: mouse/scroll/gyro tuning, mode toggle, shortcuts, device history. */
+data class AppSettings(
+    val mouseSpeed: Float = 1.0f,
+    val scrollSpeed: Float = 1.0f,
+    /**
+     * Whether the HID foreground service should be running at all. Defaults to
+     * true so existing behavior (auto-start on app open) is unchanged, but lets
+     * the user explicitly release the phone's single system-wide HID Device
+     * profile slot - e.g. to let another Bluetooth HID app (Play Store remote,
+     * etc.) register - without having to uninstall this app to force the
+     * process to die.
+     */
+    val remoteEnabled: Boolean = true,
+    val customShortcuts: List<CustomShortcut> = emptyList(),
+    /** True once [SettingsRepository.seedDefaultShortcutsIfNeeded] has run - see its kdoc. */
+    val shortcutsSeeded: Boolean = false,
+    val lastConnectedDeviceAddress: String? = null,
+    val lastConnectedDeviceName: String? = null,
+    val navigationStyle: NavigationStyle = NavigationStyle.TABS,
+    /** Send Text: whether the message box clears itself automatically - see [autoClearSendInterval]. */
+    val autoClearAfterSend: Boolean = false,
+    /** Send Text clears the box every this-many sends when [autoClearAfterSend] is on; 1 = every send ("once"). */
+    val autoClearSendInterval: Int = 1,
+    /** Touchpad Jiggler: seconds between each tiny nudge while it's switched on. */
+    val jigglerIntervalSeconds: Int = 30
+)
+
+class SettingsRepository(private val context: Context) {
+
+    private object Keys {
+        val MOUSE_SPEED = floatPreferencesKey("mouse_speed")
+        val SCROLL_SPEED = floatPreferencesKey("scroll_speed")
+        val REMOTE_ENABLED = booleanPreferencesKey("remote_enabled")
+        val CUSTOM_SHORTCUTS = stringPreferencesKey("custom_shortcuts")
+        val SHORTCUTS_SEEDED = booleanPreferencesKey("shortcuts_seeded")
+        val LAST_DEVICE_ADDRESS = stringPreferencesKey("last_device_address")
+        val LAST_DEVICE_NAME = stringPreferencesKey("last_device_name")
+        val NAVIGATION_STYLE = stringPreferencesKey("navigation_style")
+        val AUTO_CLEAR_AFTER_SEND = booleanPreferencesKey("auto_clear_after_send")
+        val AUTO_CLEAR_SEND_INTERVAL = intPreferencesKey("auto_clear_send_interval")
+        val JIGGLER_INTERVAL_SECONDS = intPreferencesKey("jiggler_interval_seconds")
+    }
+
+    val settings: Flow<AppSettings> = context.dataStore.data.map { prefs ->
+        AppSettings(
+            mouseSpeed = prefs[Keys.MOUSE_SPEED] ?: 1.0f,
+            scrollSpeed = prefs[Keys.SCROLL_SPEED] ?: 1.0f,
+            remoteEnabled = prefs[Keys.REMOTE_ENABLED] ?: true,
+            customShortcuts = decodeShortcuts(prefs[Keys.CUSTOM_SHORTCUTS] ?: ""),
+            shortcutsSeeded = prefs[Keys.SHORTCUTS_SEEDED] ?: false,
+            lastConnectedDeviceAddress = prefs[Keys.LAST_DEVICE_ADDRESS],
+            lastConnectedDeviceName = prefs[Keys.LAST_DEVICE_NAME],
+            navigationStyle = prefs[Keys.NAVIGATION_STYLE]?.let { raw ->
+                runCatching { NavigationStyle.valueOf(raw) }.getOrDefault(NavigationStyle.TABS)
+            } ?: NavigationStyle.TABS,
+            autoClearAfterSend = prefs[Keys.AUTO_CLEAR_AFTER_SEND] ?: false,
+            autoClearSendInterval = prefs[Keys.AUTO_CLEAR_SEND_INTERVAL] ?: 1,
+            jigglerIntervalSeconds = prefs[Keys.JIGGLER_INTERVAL_SECONDS] ?: 30
+        )
+    }
+
+    suspend fun setMouseSpeed(value: Float) {
+        context.dataStore.edit { it[Keys.MOUSE_SPEED] = value }
+    }
+
+    suspend fun setScrollSpeed(value: Float) {
+        context.dataStore.edit { it[Keys.SCROLL_SPEED] = value }
+    }
+
+    suspend fun setRemoteEnabled(value: Boolean) {
+        context.dataStore.edit { it[Keys.REMOTE_ENABLED] = value }
+    }
+
+    suspend fun setNavigationStyle(value: NavigationStyle) {
+        context.dataStore.edit { it[Keys.NAVIGATION_STYLE] = value.name }
+    }
+
+    suspend fun setAutoClearAfterSend(value: Boolean) {
+        context.dataStore.edit { it[Keys.AUTO_CLEAR_AFTER_SEND] = value }
+    }
+
+    suspend fun setAutoClearSendInterval(value: Int) {
+        context.dataStore.edit { it[Keys.AUTO_CLEAR_SEND_INTERVAL] = value.coerceAtLeast(1) }
+    }
+
+    suspend fun setJigglerIntervalSeconds(value: Int) {
+        context.dataStore.edit { it[Keys.JIGGLER_INTERVAL_SECONDS] = value.coerceAtLeast(1) }
+    }
+
+    /**
+     * Installs [DefaultShortcuts.list] as the starting shortcut set, but only
+     * the first time this ever runs (guarded by [Keys.SHORTCUTS_SEEDED]) -
+     * after that, a user who deletes every shortcut in Edit mode won't find
+     * them all silently reappear on the next app launch. [Keys.SHORTCUTS_SEEDED]
+     * is new in the same update that introduced this method, so it's unset
+     * for every pre-existing install too, not just fresh ones - the extra
+     * emptiness check keeps that from clobbering shortcuts a user already
+     * saved under the old (built-ins-hardcoded, customs-only) scheme, while a
+     * genuinely fresh install (nothing stored yet) still gets seeded. Both the
+     * write and the flag are set in one atomic `edit {}` so a process death
+     * between them can't cause a re-seed on next launch.
+     */
+    suspend fun seedDefaultShortcutsIfNeeded() {
+        context.dataStore.edit { prefs ->
+            if (prefs[Keys.SHORTCUTS_SEEDED] != true) {
+                if (decodeShortcuts(prefs[Keys.CUSTOM_SHORTCUTS] ?: "").isEmpty()) {
+                    prefs[Keys.CUSTOM_SHORTCUTS] = encodeShortcuts(DefaultShortcuts.list)
+                }
+                prefs[Keys.SHORTCUTS_SEEDED] = true
+            }
+        }
+    }
+
+    /**
+     * Replaces the whole shortcut list. Used for every mutation (add/rename/
+     * restyle/reorder/remove) - the caller (see
+     * [com.btpcremote.ui.screens.ShortcutsScreen]) always already
+     * has the current list on hand to build the new one from, so there's no
+     * need for narrower add/remove-by-shortcut methods that would each have to
+     * re-decode-then-re-encode the same string anyway.
+     */
+    suspend fun setCustomShortcuts(shortcuts: List<CustomShortcut>) {
+        context.dataStore.edit { it[Keys.CUSTOM_SHORTCUTS] = encodeShortcuts(shortcuts) }
+    }
+
+    suspend fun setLastConnectedDevice(address: String, name: String) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.LAST_DEVICE_ADDRESS] = address
+            prefs[Keys.LAST_DEVICE_NAME] = name
+        }
+    }
+
+    /**
+     * Clears the remembered device, but only if [address] is the one currently
+     * remembered. Called when [BluetoothHidManager][com.btpcremote.hid.BluetoothHidManager]
+     * reports that device got unbonded, so Settings stops offering to reconnect
+     * to a pairing that no longer exists.
+     */
+    suspend fun clearLastConnectedDeviceIfMatches(address: String) {
+        context.dataStore.edit { prefs ->
+            if (prefs[Keys.LAST_DEVICE_ADDRESS] == address) {
+                prefs.remove(Keys.LAST_DEVICE_ADDRESS)
+                prefs.remove(Keys.LAST_DEVICE_NAME)
+            }
+        }
+    }
+
+    companion object {
+        // Preferences DataStore has no native "list of objects" type, so custom
+        // shortcuts are packed into one string: fields within a shortcut are
+        // joined with FIELD_SEP, shortcuts with RECORD_SEP. Both are control
+        // characters that can never appear in a shortcut's own label/modifiers/
+        // key text, so no escaping of the encoded fields is needed.
+        private const val FIELD_SEP = '\u001F' // ASCII Unit Separator
+        private const val RECORD_SEP = '\u001E' // ASCII Record Separator
+
+        private fun encodeShortcuts(shortcuts: List<CustomShortcut>): String =
+            shortcuts.joinToString(RECORD_SEP.toString()) { s ->
+                listOf(s.id, s.label, s.modifiers.toString(), s.key.toString(), s.icon.name, s.color.name)
+                    .joinToString(FIELD_SEP.toString())
+            }
+
+        private fun decodeShortcuts(raw: String): List<CustomShortcut> {
+            if (raw.isEmpty()) return emptyList()
+            return raw.split(RECORD_SEP).mapNotNull { record ->
+                val parts = record.split(FIELD_SEP)
+                when (parts.size) {
+                    // Pre-customization format (label, modifiers, key only) - keep
+                    // reading it so an upgrade doesn't wipe out a user's existing
+                    // custom shortcuts; backfill the fields it never had.
+                    3 -> {
+                        val modifiers = parts[1].toByteOrNull() ?: return@mapNotNull null
+                        val key = parts[2].toByteOrNull() ?: return@mapNotNull null
+                        CustomShortcut(UUID.randomUUID().toString(), parts[0], modifiers, key)
+                    }
+                    6 -> {
+                        val modifiers = parts[2].toByteOrNull() ?: return@mapNotNull null
+                        val key = parts[3].toByteOrNull() ?: return@mapNotNull null
+                        val icon = runCatching { ShortcutIcon.valueOf(parts[4]) }.getOrDefault(ShortcutIcon.KEYBOARD)
+                        val color = runCatching { ShortcutColor.valueOf(parts[5]) }.getOrDefault(ShortcutColor.DEFAULT)
+                        CustomShortcut(parts[0], parts[1], modifiers, key, icon, color)
+                    }
+                    else -> null
+                }
+            }
+        }
+    }
+}

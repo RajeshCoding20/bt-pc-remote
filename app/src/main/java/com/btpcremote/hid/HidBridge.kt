@@ -1,0 +1,91 @@
+package com.btpcremote.hid
+
+import android.bluetooth.BluetoothDevice
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+/**
+ * Process-wide bridge between [com.btpcremote.service.BtRemoteHidService]
+ * (which owns the live [BluetoothHidManager]) and the Compose UI, which never
+ * talks to Bluetooth APIs directly.
+ *
+ * The UI only ever reads [connectionState] and calls the send* functions here;
+ * it never sets its own "connected" flag, so it can't drift from what the
+ * Bluetooth stack is actually doing. When the service isn't running, send
+ * calls are simply no-ops.
+ */
+object HidBridge {
+
+    private val _connectionState = MutableStateFlow<ConnectionState>(ConnectionState.Unregistered)
+    val connectionState: StateFlow<ConnectionState> = _connectionState.asStateFlow()
+
+    /** Re-fired from [BluetoothHidManager.deviceUnbonded] so the UI can refresh its bonded-device list. */
+    private val _deviceUnbonded = MutableSharedFlow<BluetoothDevice>(extraBufferCapacity = 1)
+    val deviceUnbonded: SharedFlow<BluetoothDevice> = _deviceUnbonded
+
+    private var manager: BluetoothHidManager? = null
+
+    fun attach(manager: BluetoothHidManager, scope: CoroutineScope) {
+        this.manager = manager
+        scope.launch {
+            manager.connectionState.collect { _connectionState.value = it }
+        }
+        scope.launch {
+            manager.deviceUnbonded.collect { _deviceUnbonded.emit(it) }
+        }
+    }
+
+    fun detach() {
+        manager = null
+        _connectionState.value = ConnectionState.Unregistered
+    }
+
+    val isServiceRunning: Boolean get() = manager != null
+
+    fun sendKeyboardReport(modifiers: Byte, keyCodes: ByteArray) {
+        manager?.sendKeyboardReport(modifiers, keyCodes)
+    }
+
+    fun releaseAllKeys() {
+        manager?.releaseAllKeys()
+    }
+
+    fun sendMouseReport(buttons: Byte, dx: Byte, dy: Byte, wheel: Byte) {
+        manager?.sendMouseReport(buttons, dx, dy, wheel)
+    }
+
+    /** Sends one character (as Shift-down?, key-down, key-up[, Shift-up]) then releases all keys. */
+    fun typeKeystroke(stroke: KeyStroke) {
+        val modifiers: Byte = if (stroke.shift) HidKeyCodes.MOD_LEFT_SHIFT else 0
+        sendKeyboardReport(modifiers, byteArrayOf(stroke.usageId))
+        releaseAllKeys()
+    }
+
+    /** Presses a modifier+key combo (e.g. Ctrl+C) and immediately releases it. */
+    fun pressKeyCombo(modifiers: Byte, usageId: Byte) {
+        sendKeyboardReport(modifiers, byteArrayOf(usageId))
+        releaseAllKeys()
+    }
+
+    /** Presses one Consumer Control key (media transport) and immediately releases it. */
+    fun pressConsumerControl(usageCode: Byte) {
+        manager?.sendConsumerControlReport(usageCode)
+        manager?.sendConsumerControlReport(ConsumerControlCodes.NONE)
+    }
+
+    /** Presses one System Control key (power action) and immediately releases it. */
+    fun pressSystemControl(usageCode: Byte) {
+        manager?.sendSystemControlReport(usageCode)
+        manager?.sendSystemControlReport(SystemControlCodes.NONE)
+    }
+
+    /** Explicitly (re)connects to a bonded device, e.g. from the Settings device list. */
+    fun connectToDevice(device: BluetoothDevice) {
+        manager?.connect(device)
+    }
+}

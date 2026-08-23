@@ -1,0 +1,21 @@
+<resources>
+    <string name="app_name">BT PC Remote</string>
+
+    <string name="notif_channel_name">Bluetooth Remote Status</string>
+    <string name="notif_channel_desc">Shows the current PC connection status</string>
+    <string name="notif_title_connected">Connected to %1$s</string>
+    <string name="notif_title_disconnected">Not connected</string>
+    <string name="notif_title_connecting">Connecting…</string>
+
+    <string name="tab_touchpad">Touchpad</string>
+    <string name="tab_keyboard">Keyboard</string>
+    <string name="tab_shortcuts">Shortcuts</string>
+    <string name="tab_media">Media</string>
+    <string name="tab_system">System</string>
+    <string name="tab_presentation">Present</string>
+    <string name="tab_settings">Settings</string>
+    <string name="tab_send_text">Send Text</string>
+
+    <string name="send_text_hint">Paste text here, then tap Send to type it on the PC</string>
+    <string name="send_text_button">Send</string>
+</resources>
