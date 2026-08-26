@@ -468,7 +468,10 @@ class BluetoothHidManager(private val context: Context) {
             report[2 + i] = keyCodes[i]
         }
         val ok = hidDevice?.sendReport(device, HidReportDescriptor.ID_KEYBOARD.toInt(), report)
-        Log.d(TAG, "sendKeyboardReport: sendReport() returned $ok")
+        // Logs the actual byte values sent, not just success/failure - added
+        // to chase down a "Lock triggers Sleep"-shaped report with live
+        // evidence instead of re-reading the source and assuming it's right.
+        Log.d(TAG, "sendKeyboardReport: modifiers=0x%02X keyCodes=%s sendReport() returned %s".format(modifiers, report.toHex(), ok))
     }
 
     /** Sends an all-zero report so no key is left "stuck" held down. */
@@ -507,7 +510,8 @@ class BluetoothHidManager(private val context: Context) {
             Log.w(TAG, "sendSystemControlReport: dropped, connectionState=${_connectionState.value} has no device")
             return
         }
-        hidDevice?.sendReport(device, HidReportDescriptor.ID_SYSTEM.toInt(), byteArrayOf(usageCode))
+        val ok = hidDevice?.sendReport(device, HidReportDescriptor.ID_SYSTEM.toInt(), byteArrayOf(usageCode))
+        Log.d(TAG, "sendSystemControlReport: usageCode=0x%02X sendReport() returned %s".format(usageCode, ok))
     }
 
     private fun adapterStateName(state: Int): String = when (state) {
@@ -542,3 +546,6 @@ class BluetoothHidManager(private val context: Context) {
         private const val UNREGISTER_TIMEOUT_MS = 2_000L
     }
 }
+
+/** "0F 00 00 00 00 00 00 00" - for logging the exact bytes of a report, not just its send result. */
+private fun ByteArray.toHex(): String = joinToString(" ") { "%02X".format(it) }

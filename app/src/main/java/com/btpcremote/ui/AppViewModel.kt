@@ -10,6 +10,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.btpcremote.data.AppSettings
 import com.btpcremote.data.CustomShortcut
+import com.btpcremote.data.EraseMode
 import com.btpcremote.data.NavigationStyle
 import com.btpcremote.data.SettingsRepository
 import com.btpcremote.hid.ConnectionState
@@ -180,6 +181,30 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { settingsRepository.setJigglerIntervalSeconds(seconds) }
     }
 
+    fun setEraseMode(mode: EraseMode) {
+        viewModelScope.launch { settingsRepository.setEraseMode(mode) }
+    }
+
+    fun setPauseOnSpaceEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setPauseOnSpaceEnabled(enabled) }
+    }
+
+    fun setPauseOnSpaceSeconds(seconds: Int) {
+        viewModelScope.launch { settingsRepository.setPauseOnSpaceSeconds(seconds) }
+    }
+
+    fun setAutoScrollWhileSendingEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setAutoScrollWhileSendingEnabled(enabled) }
+    }
+
+    fun setAutoScrollFrequency(value: Int) {
+        viewModelScope.launch { settingsRepository.setAutoScrollFrequency(value) }
+    }
+
+    fun setAutoScrollAmount(value: Int) {
+        viewModelScope.launch { settingsRepository.setAutoScrollAmount(value) }
+    }
+
     // Runtime-only (not persisted) - deliberately resets to off on every fresh
     // process, same as isSending/mouseOverlayEnabled elsewhere: this is a "keep
     // the PC awake right now" session action, not a durable preference. The
@@ -264,17 +289,54 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
      *   quote characters are used as both opener and closer, and telling
      *   which is which without actually parsing the text risks misfiring on
      *   things like an apostrophe inside a string.)
+     *
+     * Three more behaviors, each off/OFF by default so existing sends are
+     * unchanged unless the user opts in via Settings:
+     * - [EraseMode]: fires once, before the loop below starts, not per
+     *   character - see its kdoc for what each mode does.
+     * - Pause-on-space ([AppSettings.pauseOnSpaceEnabled]/[AppSettings.pauseOnSpaceSeconds]):
+     *   an extra delay added on top of the normal per-character gap, only
+     *   after a literal space is typed.
+     * - Auto-scroll-while-sending ([AppSettings.autoScrollWhileSendingEnabled]/
+     *   [AppSettings.autoScrollFrequency]/[AppSettings.autoScrollAmount]): a
+     *   scroll-down mouse report interleaved every N typed characters, so a
+     *   long paste keeps the PC's view roughly caught up to the typing
+     *   position instead of typing off the bottom of a fixed viewport.
      */
     fun sendTextToLaptop(text: String, charsPerSecond: Int? = null) {
         if (text.isEmpty()) return
         val result = KeyCharMap.convert(text)
         _lastSendResult.value = result
         val charGapMs = charsPerSecond?.let { (1000L / it.coerceAtLeast(1)).coerceAtLeast(1L) } ?: KEY_SEND_GAP_MS
+        val currentSettingsAtSendStart = settings.value
         sendJob?.cancel()
         _lastSentCharCount.value = null
         sendJob = viewModelScope.launch {
             _isSending.value = true
             try {
+                when (currentSettingsAtSendStart.eraseMode) {
+                    EraseMode.ERASE_TO_END -> {
+                        // Shift+Ctrl+End selects from the cursor to the end of
+                        // the line/document, then Delete removes the selection -
+                        // one combo, fired once, not per character.
+                        HidBridge.pressKeyCombo(
+                            (HidKeyCodes.MOD_LEFT_SHIFT.toInt() or HidKeyCodes.MOD_LEFT_CTRL.toInt()).toByte(),
+                            HidKeyCodes.KEY_END
+                        )
+                        delay(KEY_SEND_GAP_MS)
+                        HidBridge.typeKeystroke(KeyStroke(HidKeyCodes.KEY_DELETE, shift = false))
+                        delay(KEY_SEND_GAP_MS)
+                    }
+                    EraseMode.INSERT_OVERWRITE -> {
+                        // Real Insert keystroke, once - the PC's own overwrite
+                        // mode then replaces characters natively as each one
+                        // types below; this app never simulates it.
+                        HidBridge.typeKeystroke(KeyStroke(HidKeyCodes.KEY_INSERT, shift = false))
+                        delay(KEY_SEND_GAP_MS)
+                    }
+                    EraseMode.OFF -> Unit
+                }
+                var charsSinceAutoScroll = 0
                 for (c in text) {
                     val stroke = KeyCharMap.keystrokeFor(c) ?: continue
                     HidBridge.typeKeystroke(stroke)
@@ -286,6 +348,35 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                         }
                         in AUTO_CLOSE_BRACKET_CHARS -> {
                             HidBridge.typeKeystroke(KeyStroke(HidKeyCodes.KEY_DELETE, shift = false))
+                            delay(KEY_SEND_GAP_MS)
+                        }
+                    }
+                    if (c == ' ' && currentSettingsAtSendStart.pauseOnSpaceEnabled) {
+                        delay(currentSettingsAtSendStart.pauseOnSpaceSeconds.coerceAtLeast(1) * 1000L)
+                    }
+                    if (currentSettingsAtSendStart.autoScrollWhileSendingEnabled) {
+                        charsSinceAutoScroll++
+                        if (charsSinceAutoScroll >= currentSettingsAtSendStart.autoScrollFrequency.coerceAtLeast(1)) {
+                            charsSinceAutoScroll = 0
+                            // Matches every other mouse report in this codebase
+                            // (Left/Right Click, the Jiggler nudge): a non-zero
+                            // report is always followed by an all-zero one, and
+                            // both get a KEY_SEND_GAP_MS pacing delay - unlike
+                            // the very first version of this feature, which sent
+                            // one bare wheel report with zero delay before the
+                            // next character's keyboard report. That let a mouse
+                            // write land unpaced, back-to-back with a keyboard
+                            // write, on the same interrupt channel to the same
+                            // device - the likely cause of a keyboard release
+                            // report arriving late/out of order and leaving a
+                            // key or modifier looking "stuck" to the receiving
+                            // app (reported as VS Code freezing).
+                            HidBridge.sendMouseReport(
+                                0, 0, 0,
+                                currentSettingsAtSendStart.autoScrollAmount.coerceAtLeast(1).toByte()
+                            )
+                            delay(KEY_SEND_GAP_MS)
+                            HidBridge.sendMouseReport(0, 0, 0, 0)
                             delay(KEY_SEND_GAP_MS)
                         }
                     }
@@ -387,10 +478,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         private const val POWER_MENU_STEP_DELAY_MS = 400L
 
         // How far the Jiggler nudges the cursor each cycle, and how long it
-        // pauses between the "there" and "back" halves of that nudge - small
-        // enough to be a non-issue if the user happens to be looking at the
-        // screen, big enough to register as real input to Windows.
-        private const val JIGGLE_DISTANCE: Byte = 4
+        // pauses between the "there" and "back" halves of that nudge. 4px
+        // (the original value) was too small to actually notice on screen -
+        // bumped to a visibly-obvious jump while still snapping straight back
+        // to the same spot, so it doesn't drift the cursor or disrupt normal
+        // use in between nudges.
+        private const val JIGGLE_DISTANCE: Byte = 20
         private const val JIGGLE_STEP_GAP_MS = 80L
 
         private const val TAG = "AppViewModel"

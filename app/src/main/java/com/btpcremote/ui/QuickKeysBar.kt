@@ -7,7 +7,9 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -19,13 +21,26 @@ import androidx.compose.material.icons.filled.Backspace
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.ContentCut
 import androidx.compose.material.icons.filled.ContentPaste
+import androidx.compose.material.icons.filled.FirstPage
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.KeyboardDoubleArrowDown
+import androidx.compose.material.icons.filled.KeyboardDoubleArrowUp
+import androidx.compose.material.icons.filled.KeyboardReturn
+import androidx.compose.material.icons.filled.LastPage
 import androidx.compose.material.icons.filled.Redo
 import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material.icons.filled.Undo
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -34,6 +49,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.btpcremote.hid.HidBridge
 import com.btpcremote.hid.HidKeyCodes
@@ -58,31 +74,102 @@ import kotlin.math.roundToInt
  * live. [SendTextScreen][com.btpcremote.ui.screens.SendTextScreen]
  * renders this one inline itself now (see its own kdoc), not from the shared
  * bottomBar.
+ *
+ * [showDpad] hides the direction-keys/Enter cluster (see [DPad]) - only
+ * Keyboard shows it now. Touchpad already has its own drag-based scroll
+ * strip for moving around a screen, so a second, redundant D-pad there was
+ * just clutter. [onUndo]/[undoEnabled]/[onRedo]/[redoEnabled] feed the
+ * Undo/Redo row inside [NavKeyGrid], shown next to the D-pad only when
+ * [showDpad] is true - Keyboard passes its own history-based undo/redo
+ * (see [KeyboardScreen][com.btpcremote.ui.screens.KeyboardScreen]'s
+ * `jumpTo`, which sends the matching Backspace/retype keystrokes to keep the
+ * PC in sync, not a bare Ctrl+Z/Ctrl+Y) so this button behaves exactly like
+ * the standalone Undo/Redo it replaces, not the generic chip-row version.
+ * No other caller needs to pass these - they default to disabled no-ops.
  */
 @Composable
-fun QuickKeysBar(modifier: Modifier = Modifier, compact: Boolean = false) {
+fun QuickKeysBar(
+    modifier: Modifier = Modifier,
+    compact: Boolean = false,
+    showDpad: Boolean = true,
+    onUndo: () -> Unit = {},
+    undoEnabled: Boolean = false,
+    onRedo: () -> Unit = {},
+    redoEnabled: Boolean = false
+) {
     if (compact) {
         CompactQuickKeysRow(modifier)
         return
     }
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 12.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        QuickKeyChip("Esc") { HidBridge.typeKeystroke(KeyStroke(HidKeyCodes.KEY_ESCAPE, shift = false)) }
-        QuickKeyChip("Tab") { HidBridge.typeKeystroke(KeyStroke(HidKeyCodes.KEY_TAB, shift = false)) }
-        QuickKeyChip("Enter") { HidBridge.typeKeystroke(KeyStroke(HidKeyCodes.KEY_ENTER, shift = false)) }
-        QuickKeyChip("⌫") { HidBridge.typeKeystroke(KeyStroke(HidKeyCodes.KEY_BACKSPACE, shift = false)) }
-        QuickKeyChip("Ctrl+A") { ctrlCombo('a') }
-        QuickKeyChip("Ctrl+C") { ctrlCombo('c') }
-        QuickKeyChip("Ctrl+V") { ctrlCombo('v') }
-        QuickKeyChip("Undo") { ctrlCombo('z') }
-        QuickKeyChip("Redo") { ctrlCombo('y') } // Windows convention (Ctrl+Y); macOS/some Linux apps use Ctrl+Shift+Z instead
-        ArrowPad()
+    // Two rows instead of one: the chip row scrolls horizontally and can run
+    // past the screen edge on a narrow phone, which used to also carry Enter
+    // and the arrow keys - meaning reaching them meant scrolling right and
+    // finding four separate buttons trailing off the row ("scattered/cut off
+    // at the screen edge"). Direction keys + Enter are pulled out into their
+    // own fixed DPad row below instead, never inside horizontalScroll, so
+    // it's always fully on-screen with no swipe needed.
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            QuickKeyChip("Esc") { HidBridge.typeKeystroke(KeyStroke(HidKeyCodes.KEY_ESCAPE, shift = false)) }
+            QuickKeyChip("Tab") { HidBridge.typeKeystroke(KeyStroke(HidKeyCodes.KEY_TAB, shift = false)) }
+            QuickKeyChip("⌫") { HidBridge.typeKeystroke(KeyStroke(HidKeyCodes.KEY_BACKSPACE, shift = false)) }
+            QuickKeyChip("Ctrl+A") { ctrlCombo('a') }
+            // Keyboard-only swap: Ctrl+C moved down to the dedicated
+            // Cut/Copy/Paste row next to the D-pad, so this slot becomes
+            // Delete there. Touchpad (showDpad = false) has no such row to
+            // move it to, so it keeps the original Ctrl+C chip unchanged -
+            // this bar is shared between the two tabs and the request was
+            // Keyboard-only.
+            if (showDpad) {
+                QuickKeyChip("Delete") { HidBridge.typeKeystroke(KeyStroke(HidKeyCodes.KEY_DELETE, shift = false)) }
+            } else {
+                QuickKeyChip("Ctrl+C") { ctrlCombo('c') }
+            }
+            QuickKeyChip("Ctrl+V") { ctrlCombo('v') }
+            QuickKeyChip("Undo") { ctrlCombo('z') }
+            QuickKeyChip("Redo") { ctrlCombo('y') } // Windows convention (Ctrl+Y); macOS/some Linux apps use Ctrl+Shift+Z instead
+        }
+        if (showDpad) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                    // Forces both children to the height of whichever is
+                    // tallest, instead of trusting that D-pad's 3 rows and
+                    // NavKeyGrid's 3 rows measure out pixel-identical on
+                    // every device/font-scale - fillMaxHeight below then
+                    // actually stretches the shorter one to match, so a
+                    // mismatch can't leave a dead gap under either cluster.
+                    .height(IntrinsicSize.Max),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                // D-pad stays its small fixed cross shape (no weight - its
+                // own intrinsic width). NavKeyGrid gets weight(1f) so it
+                // claims the rest of this now-fillMaxWidth row instead of
+                // shrink-wrapping to its buttons and leaving the remainder
+                // as empty background on the right.
+                DPad(modifier = Modifier.fillMaxHeight())
+                NavKeyGrid(
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    onUndo = onUndo,
+                    undoEnabled = undoEnabled,
+                    onRedo = onRedo,
+                    redoEnabled = redoEnabled
+                )
+            }
+            // Same combined width as the row above (fillMaxWidth, same
+            // horizontal padding) - ClipboardKeyRow stretches its own three
+            // buttons to fill it via weight(1f), instead of shrink-wrapping
+            // to a narrow row with empty space beside it.
+            ClipboardKeyRow(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp))
+        }
     }
 }
 
@@ -133,25 +220,192 @@ private fun QuickKeyIconButton(icon: ImageVector, contentDescription: String, on
     }
 }
 
-/** Up/Left/Down/Right grouped into one dpad-shaped cluster instead of four flat buttons. */
+/**
+ * Up/Left/Right/Down plus a center Enter, arranged as one D-pad-style cross -
+ * Up top-center, Left/Enter/Right in the middle row, Down bottom-center -
+ * instead of four separate buttons (previously trailing loose at the end of
+ * the scrollable chip row, with Enter as yet another unrelated chip earlier
+ * in that same row).
+ *
+ * Each key is its own [FilledTonalIconButton] (rounded-square, filled,
+ * built-in ripple) rather than bare [Text] sitting in a shared box - the
+ * first version of this cluster was structurally a D-pad but visually just
+ * four glyphs floating on one background, easy to mistake for a placeholder.
+ * A light [Surface] backing panel groups the five buttons as one component;
+ * Enter is a filled (not tonal) button in the primary color to read as the
+ * cluster's one "confirm" action, the same way a remote control's OK button
+ * is usually the odd one out in its D-pad.
+ */
 @Composable
-private fun ArrowPad() {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        ArrowKeyButton("↑", HidKeyCodes.KEY_UP_ARROW)
-        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            ArrowKeyButton("←", HidKeyCodes.KEY_LEFT_ARROW)
-            ArrowKeyButton("↓", HidKeyCodes.KEY_DOWN_ARROW)
-            ArrowKeyButton("→", HidKeyCodes.KEY_RIGHT_ARROW)
+private fun DPad(modifier: Modifier = Modifier) {
+    val buttonSize = 48.dp
+    val gap = 6.dp
+    Surface(
+        modifier = modifier,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shape = RoundedCornerShape(20.dp),
+        tonalElevation = 2.dp
+    ) {
+        Column(
+            modifier = Modifier
+                .padding(10.dp)
+                .fillMaxHeight(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            // SpaceEvenly (not spacedBy) so that if this panel ever gets
+            // stretched taller than its natural content (see the shared
+            // Row's IntrinsicSize.Max above), the three rows spread out to
+            // fill the extra height evenly instead of leaving it as a gap
+            // at the bottom. A no-op when the panel is already exactly its
+            // natural height, which is the common case.
+            verticalArrangement = Arrangement.SpaceEvenly
+        ) {
+            DPadButton(Icons.Filled.KeyboardArrowUp, "Up arrow", HidKeyCodes.KEY_UP_ARROW, Modifier.size(buttonSize))
+            Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                DPadButton(Icons.Filled.KeyboardArrowLeft, "Left arrow", HidKeyCodes.KEY_LEFT_ARROW, Modifier.size(buttonSize))
+                DPadEnterButton(buttonSize)
+                DPadButton(Icons.Filled.KeyboardArrowRight, "Right arrow", HidKeyCodes.KEY_RIGHT_ARROW, Modifier.size(buttonSize))
+            }
+            DPadButton(Icons.Filled.KeyboardArrowDown, "Down arrow", HidKeyCodes.KEY_DOWN_ARROW, Modifier.size(buttonSize))
         }
     }
 }
 
 @Composable
-private fun ArrowKeyButton(label: String, usageId: Byte) {
-    IconButton(
-        onClick = { HidBridge.typeKeystroke(KeyStroke(usageId, shift = false)) },
-        modifier = Modifier.size(36.dp) // up from 28dp, to match the rest of this row's bigger touch targets
-    ) { Text(label, style = MaterialTheme.typography.titleMedium) }
+private fun DPadButton(icon: ImageVector, contentDescription: String, usageId: Byte, modifier: Modifier) {
+    DPadButton(icon, contentDescription, modifier, enabled = true) {
+        HidBridge.typeKeystroke(KeyStroke(usageId, shift = false))
+    }
+}
+
+/**
+ * [enabled]/custom-[onClick] overload - used by Undo/Redo, which need a
+ * disabled state and app-specific logic instead of a single keystroke. Takes
+ * a full [modifier] (rather than a fixed size) so D-pad can stay a small
+ * fixed square while [NavKeyGrid]/[ClipboardKeyRow]'s buttons can be given
+ * `Modifier.weight(1f)` instead, to actually stretch and fill a wider panel.
+ */
+@Composable
+private fun DPadButton(icon: ImageVector, contentDescription: String, modifier: Modifier, enabled: Boolean, onClick: () -> Unit) {
+    val haptic = LocalHapticFeedback.current
+    FilledTonalIconButton(
+        onClick = {
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            onClick()
+        },
+        enabled = enabled,
+        shape = RoundedCornerShape(14.dp),
+        modifier = modifier
+    ) { Icon(icon, contentDescription = contentDescription) }
+}
+
+@Composable
+private fun DPadEnterButton(size: Dp) {
+    val haptic = LocalHapticFeedback.current
+    FilledIconButton(
+        onClick = {
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            HidBridge.typeKeystroke(KeyStroke(HidKeyCodes.KEY_ENTER, shift = false))
+        },
+        shape = RoundedCornerShape(14.dp),
+        colors = IconButtonDefaults.filledIconButtonColors(
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary
+        ),
+        modifier = Modifier.size(size)
+    ) { Icon(Icons.Filled.KeyboardReturn, contentDescription = "Enter") }
+}
+
+/**
+ * Home/End/Page Up/Page Down/Undo/Redo as a 2x3 grid, sitting right beside
+ * [DPad] with the exact same button chrome ([FilledTonalIconButton], same
+ * size/shape/gap, same backing [Surface]) so the two clusters read as one
+ * matched pair instead of two differently-styled widgets bolted together -
+ * and, now that both are three rows tall, the same height too, so they line
+ * up flush along both the top and bottom edges. First Page/Last Page icons
+ * for Home/End (the same "jump to an edge" pairing they're usually used
+ * for), double-chevron up/down for Page Up/Page Down - visually the "bigger
+ * jump" version of the single-chevron arrows on the D-pad right next to it.
+ * Undo/Redo replace the standalone icon buttons that used to sit next to
+ * Clear above the chip row - same behavior, just grouped here instead.
+ */
+@Composable
+private fun NavKeyGrid(
+    modifier: Modifier = Modifier,
+    onUndo: () -> Unit,
+    undoEnabled: Boolean,
+    onRedo: () -> Unit,
+    redoEnabled: Boolean
+) {
+    val buttonSize = 48.dp
+    val gap = 6.dp
+    Surface(
+        modifier = modifier,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shape = RoundedCornerShape(20.dp),
+        tonalElevation = 2.dp
+    ) {
+        Column(
+            modifier = Modifier
+                .padding(10.dp)
+                .fillMaxHeight()
+                .fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            // See DPad's matching comment - SpaceEvenly instead of
+            // spacedBy so a stretched panel (from the shared row's
+            // IntrinsicSize.Max) distributes the extra height evenly
+            // instead of leaving it as a gap under the last row.
+            verticalArrangement = Arrangement.SpaceEvenly
+        ) {
+            // Each row (and each button in it, via weight(1f)) fills the
+            // full width this panel is given - the panel itself gets
+            // Modifier.weight(1f) from the shared Row in QuickKeysBar, so
+            // it claims whatever's left after D-pad's fixed width instead
+            // of shrink-wrapping to its buttons and leaving that space
+            // empty on the right.
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                DPadButton(Icons.Filled.FirstPage, "Home", HidKeyCodes.KEY_HOME, Modifier.weight(1f).height(buttonSize))
+                DPadButton(Icons.Filled.LastPage, "End", HidKeyCodes.KEY_END, Modifier.weight(1f).height(buttonSize))
+            }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                DPadButton(Icons.Filled.KeyboardDoubleArrowUp, "Page up", HidKeyCodes.KEY_PAGE_UP, Modifier.weight(1f).height(buttonSize))
+                DPadButton(Icons.Filled.KeyboardDoubleArrowDown, "Page down", HidKeyCodes.KEY_PAGE_DOWN, Modifier.weight(1f).height(buttonSize))
+            }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                DPadButton(Icons.Filled.Undo, "Undo", Modifier.weight(1f).height(buttonSize), enabled = undoEnabled, onClick = onUndo)
+                DPadButton(Icons.Filled.Redo, "Redo", Modifier.weight(1f).height(buttonSize), enabled = redoEnabled, onClick = onRedo)
+            }
+        }
+    }
+}
+
+/**
+ * Cut/Copy/Paste in one row below [DPad]/[NavKeyGrid], same button chrome as
+ * both (same [DPadButton], same size/shape/gap, same backing [Surface]) -
+ * Copy used to be a chip in the scrollable row above; it's the same Ctrl+C
+ * here, just grouped with Cut/Paste instead of sitting alone next to Delete.
+ */
+@Composable
+private fun ClipboardKeyRow(modifier: Modifier = Modifier) {
+    val buttonSize = 48.dp
+    val gap = 6.dp
+    Surface(
+        modifier = modifier,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shape = RoundedCornerShape(20.dp),
+        tonalElevation = 2.dp
+    ) {
+        Row(
+            modifier = Modifier
+                .padding(10.dp)
+                .fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(gap)
+        ) {
+            val buttonModifier = Modifier.weight(1f).height(buttonSize)
+            DPadButton(Icons.Filled.ContentCut, "Cut", buttonModifier, enabled = true) { ctrlCombo('x') }
+            DPadButton(Icons.Filled.ContentCopy, "Copy", buttonModifier, enabled = true) { ctrlCombo('c') }
+            DPadButton(Icons.Filled.ContentPaste, "Paste", buttonModifier, enabled = true) { ctrlCombo('v') }
+        }
+    }
 }
 
 /**

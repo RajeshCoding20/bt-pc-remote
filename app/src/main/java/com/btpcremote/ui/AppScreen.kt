@@ -3,6 +3,7 @@ package com.btpcremote.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Menu
@@ -175,7 +176,14 @@ fun AppScreen(viewModel: AppViewModel = viewModel()) {
                 }
             },
             bottomBar = {
-                Column {
+                // Scaffold reserves space for this bar's measured height when
+                // padding the main content, but doesn't itself keep the bar's
+                // own content clear of the gesture-navigation inset - on a
+                // gesture-nav phone that left whatever sits at the very
+                // bottom (the mouse-toggle row, Touchpad's Quick keys row)
+                // sitting right in the swipe-up-for-home strip. This pads the
+                // bar's actual content up above that inset instead.
+                Column(modifier = Modifier.navigationBarsPadding()) {
                     if (mouseToggleRelevant) {
                         Row(
                             modifier = Modifier.padding(horizontal = 12.dp),
@@ -190,7 +198,10 @@ fun AppScreen(viewModel: AppViewModel = viewModel()) {
                         }
                     }
                     if (quickKeysBarRelevant) {
-                        QuickKeysBar()
+                        // Touchpad already has its own drag-based scroll
+                        // strip for navigating around a screen - a second,
+                        // redundant D-pad here was just clutter.
+                        QuickKeysBar(showDpad = false)
                     }
                 }
             }
@@ -252,7 +263,13 @@ fun AppScreen(viewModel: AppViewModel = viewModel()) {
                         onNavigationStyleChange = viewModel::setNavigationStyle,
                         onAutoClearAfterSendChange = viewModel::setAutoClearAfterSend,
                         onAutoClearSendIntervalChange = viewModel::setAutoClearSendInterval,
-                        onJigglerIntervalSecondsChange = viewModel::setJigglerIntervalSeconds
+                        onJigglerIntervalSecondsChange = viewModel::setJigglerIntervalSeconds,
+                        onEraseModeChange = viewModel::setEraseMode,
+                        onPauseOnSpaceEnabledChange = viewModel::setPauseOnSpaceEnabled,
+                        onPauseOnSpaceSecondsChange = viewModel::setPauseOnSpaceSeconds,
+                        onAutoScrollWhileSendingEnabledChange = viewModel::setAutoScrollWhileSendingEnabled,
+                        onAutoScrollFrequencyChange = viewModel::setAutoScrollFrequency,
+                        onAutoScrollAmountChange = viewModel::setAutoScrollAmount
                     )
                 }
             }

@@ -37,7 +37,19 @@ data class AppSettings(
     /** Send Text clears the box every this-many sends when [autoClearAfterSend] is on; 1 = every send ("once"). */
     val autoClearSendInterval: Int = 1,
     /** Touchpad Jiggler: seconds between each tiny nudge while it's switched on. */
-    val jigglerIntervalSeconds: Int = 30
+    val jigglerIntervalSeconds: Int = 30,
+    /** Send Text: which erase behavior (if any) fires once before typing begins - see [EraseMode]. */
+    val eraseMode: EraseMode = EraseMode.OFF,
+    /** Send Text: whether typing pauses on every space character - see [pauseOnSpaceSeconds]. Off by default. */
+    val pauseOnSpaceEnabled: Boolean = false,
+    /** Send Text: how many seconds to pause on each space when [pauseOnSpaceEnabled] is on. */
+    val pauseOnSpaceSeconds: Int = 1,
+    /** Send Text: whether periodic scroll-down commands are interleaved with typing - see [autoScrollFrequency]/[autoScrollAmount]. Off by default. */
+    val autoScrollWhileSendingEnabled: Boolean = false,
+    /** Send Text: sends one auto-scroll-down command every this-many typed characters. */
+    val autoScrollFrequency: Int = 20,
+    /** Send Text: how many wheel "clicks" each auto-scroll-down command scrolls. */
+    val autoScrollAmount: Int = 1
 )
 
 class SettingsRepository(private val context: Context) {
@@ -54,6 +66,12 @@ class SettingsRepository(private val context: Context) {
         val AUTO_CLEAR_AFTER_SEND = booleanPreferencesKey("auto_clear_after_send")
         val AUTO_CLEAR_SEND_INTERVAL = intPreferencesKey("auto_clear_send_interval")
         val JIGGLER_INTERVAL_SECONDS = intPreferencesKey("jiggler_interval_seconds")
+        val ERASE_MODE = stringPreferencesKey("erase_mode")
+        val PAUSE_ON_SPACE_ENABLED = booleanPreferencesKey("pause_on_space_enabled")
+        val PAUSE_ON_SPACE_SECONDS = intPreferencesKey("pause_on_space_seconds")
+        val AUTO_SCROLL_WHILE_SENDING_ENABLED = booleanPreferencesKey("auto_scroll_while_sending_enabled")
+        val AUTO_SCROLL_FREQUENCY = intPreferencesKey("auto_scroll_frequency")
+        val AUTO_SCROLL_AMOUNT = intPreferencesKey("auto_scroll_amount")
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { prefs ->
@@ -70,7 +88,15 @@ class SettingsRepository(private val context: Context) {
             } ?: NavigationStyle.TABS,
             autoClearAfterSend = prefs[Keys.AUTO_CLEAR_AFTER_SEND] ?: false,
             autoClearSendInterval = prefs[Keys.AUTO_CLEAR_SEND_INTERVAL] ?: 1,
-            jigglerIntervalSeconds = prefs[Keys.JIGGLER_INTERVAL_SECONDS] ?: 30
+            jigglerIntervalSeconds = prefs[Keys.JIGGLER_INTERVAL_SECONDS] ?: 30,
+            eraseMode = prefs[Keys.ERASE_MODE]?.let { raw ->
+                runCatching { EraseMode.valueOf(raw) }.getOrDefault(EraseMode.OFF)
+            } ?: EraseMode.OFF,
+            pauseOnSpaceEnabled = prefs[Keys.PAUSE_ON_SPACE_ENABLED] ?: false,
+            pauseOnSpaceSeconds = prefs[Keys.PAUSE_ON_SPACE_SECONDS] ?: 1,
+            autoScrollWhileSendingEnabled = prefs[Keys.AUTO_SCROLL_WHILE_SENDING_ENABLED] ?: false,
+            autoScrollFrequency = prefs[Keys.AUTO_SCROLL_FREQUENCY] ?: 20,
+            autoScrollAmount = prefs[Keys.AUTO_SCROLL_AMOUNT] ?: 1
         )
     }
 
@@ -100,6 +126,30 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setJigglerIntervalSeconds(value: Int) {
         context.dataStore.edit { it[Keys.JIGGLER_INTERVAL_SECONDS] = value.coerceAtLeast(1) }
+    }
+
+    suspend fun setEraseMode(value: EraseMode) {
+        context.dataStore.edit { it[Keys.ERASE_MODE] = value.name }
+    }
+
+    suspend fun setPauseOnSpaceEnabled(value: Boolean) {
+        context.dataStore.edit { it[Keys.PAUSE_ON_SPACE_ENABLED] = value }
+    }
+
+    suspend fun setPauseOnSpaceSeconds(value: Int) {
+        context.dataStore.edit { it[Keys.PAUSE_ON_SPACE_SECONDS] = value.coerceAtLeast(1) }
+    }
+
+    suspend fun setAutoScrollWhileSendingEnabled(value: Boolean) {
+        context.dataStore.edit { it[Keys.AUTO_SCROLL_WHILE_SENDING_ENABLED] = value }
+    }
+
+    suspend fun setAutoScrollFrequency(value: Int) {
+        context.dataStore.edit { it[Keys.AUTO_SCROLL_FREQUENCY] = value.coerceAtLeast(1) }
+    }
+
+    suspend fun setAutoScrollAmount(value: Int) {
+        context.dataStore.edit { it[Keys.AUTO_SCROLL_AMOUNT] = value.coerceAtLeast(1) }
     }
 
     /**

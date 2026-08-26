@@ -4,8 +4,6 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
-import android.bluetooth.BluetoothManager
-import android.content.Context
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -42,9 +40,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.btpcremote.data.AppSettings
+import com.btpcremote.data.EraseMode
 import com.btpcremote.data.NavigationStyle
 
 /**
@@ -65,7 +63,13 @@ fun SettingsScreen(
     onNavigationStyleChange: (NavigationStyle) -> Unit,
     onAutoClearAfterSendChange: (Boolean) -> Unit,
     onAutoClearSendIntervalChange: (Int) -> Unit,
-    onJigglerIntervalSecondsChange: (Int) -> Unit
+    onJigglerIntervalSecondsChange: (Int) -> Unit,
+    onEraseModeChange: (EraseMode) -> Unit,
+    onPauseOnSpaceEnabledChange: (Boolean) -> Unit,
+    onPauseOnSpaceSecondsChange: (Int) -> Unit,
+    onAutoScrollWhileSendingEnabledChange: (Boolean) -> Unit,
+    onAutoScrollFrequencyChange: (Int) -> Unit,
+    onAutoScrollAmountChange: (Int) -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -115,6 +119,24 @@ fun SettingsScreen(
             interval = settings.autoClearSendInterval,
             onEnabledChange = onAutoClearAfterSendChange,
             onIntervalChange = onAutoClearSendIntervalChange
+        )
+        EraseModeSection(
+            selected = settings.eraseMode,
+            onSelect = onEraseModeChange
+        )
+        PauseOnSpaceSection(
+            enabled = settings.pauseOnSpaceEnabled,
+            seconds = settings.pauseOnSpaceSeconds,
+            onEnabledChange = onPauseOnSpaceEnabledChange,
+            onSecondsChange = onPauseOnSpaceSecondsChange
+        )
+        AutoScrollSection(
+            enabled = settings.autoScrollWhileSendingEnabled,
+            frequency = settings.autoScrollFrequency,
+            amount = settings.autoScrollAmount,
+            onEnabledChange = onAutoScrollWhileSendingEnabledChange,
+            onFrequencyChange = onAutoScrollFrequencyChange,
+            onAmountChange = onAutoScrollAmountChange
         )
 
         HorizontalDivider()
@@ -211,6 +233,126 @@ private fun AutoClearSection(
     }
 }
 
+/**
+ * Send Text's erase-mode selector - see [EraseMode] for what each mode does.
+ * Three mutually-exclusive chips (only one active at a time, including Off)
+ * rather than a switch, since this is a "which one of three things" choice,
+ * not an on/off toggle.
+ */
+@Composable
+private fun EraseModeSection(selected: EraseMode, onSelect: (EraseMode) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Erase mode", style = MaterialTheme.typography.titleSmall)
+        Text(
+            "What Send does to existing text before typing the new text",
+            style = MaterialTheme.typography.bodyMedium
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(
+                selected = selected == EraseMode.OFF,
+                onClick = { onSelect(EraseMode.OFF) },
+                label = { Text("Off") }
+            )
+            FilterChip(
+                selected = selected == EraseMode.ERASE_TO_END,
+                onClick = { onSelect(EraseMode.ERASE_TO_END) },
+                label = { Text("Erase to end") }
+            )
+            FilterChip(
+                selected = selected == EraseMode.INSERT_OVERWRITE,
+                onClick = { onSelect(EraseMode.INSERT_OVERWRITE) },
+                label = { Text("Insert/Overwrite") }
+            )
+        }
+    }
+}
+
+/**
+ * Send Text: pauses the auto-typing sequence for [seconds] every time it
+ * encounters a space character - e.g. to give a slow-to-render UI time to
+ * catch up mid-sentence. Off by default; the stepper only appears once
+ * switched on, same pattern as [AutoClearSection]'s interval.
+ */
+@Composable
+private fun PauseOnSpaceSection(
+    enabled: Boolean,
+    seconds: Int,
+    onEnabledChange: (Boolean) -> Unit,
+    onSecondsChange: (Int) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.padding(end = 16.dp)) {
+                Text("Pause on space", style = MaterialTheme.typography.titleSmall)
+                Text(
+                    "Pauses typing for a moment every time a space is sent",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
+            Switch(checked = enabled, onCheckedChange = onEnabledChange)
+        }
+        if (enabled) {
+            NumberStepperRow(
+                label = "Pause length (seconds)",
+                value = seconds,
+                range = 1..10,
+                onValueChange = onSecondsChange
+            )
+        }
+    }
+}
+
+/**
+ * Send Text: interleaves periodic scroll-down commands with typing while a
+ * send is in progress, so the PC's view keeps pace with a long paste instead
+ * of typing off the bottom of a fixed viewport. Off by default; both steppers
+ * (how often, how far) only appear once switched on.
+ */
+@Composable
+private fun AutoScrollSection(
+    enabled: Boolean,
+    frequency: Int,
+    amount: Int,
+    onEnabledChange: (Boolean) -> Unit,
+    onFrequencyChange: (Int) -> Unit,
+    onAmountChange: (Int) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.padding(end = 16.dp)) {
+                Text("Auto-scroll while sending", style = MaterialTheme.typography.titleSmall)
+                Text(
+                    "Scrolls the PC's view down periodically while typing is in progress",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
+            Switch(checked = enabled, onCheckedChange = onEnabledChange)
+        }
+        if (enabled) {
+            NumberStepperRow(
+                label = "Scroll every N character(s)",
+                value = frequency,
+                range = 5..100,
+                onValueChange = onFrequencyChange
+            )
+            NumberStepperRow(
+                label = "Scroll amount",
+                value = amount,
+                range = 1..10,
+                onValueChange = onAmountChange
+            )
+        }
+    }
+}
+
 /** A labeled -/value/+ row for a small persisted integer setting - used for send-interval and jiggler-interval. */
 @Composable
 private fun NumberStepperRow(label: String, value: Int, range: IntRange, onValueChange: (Int) -> Unit) {
@@ -275,18 +417,18 @@ private fun NavigationStyleSection(selected: NavigationStyle, onSelect: (Navigat
  * Remote") - that only surfaces once the PC queries service records, normally
  * after the phone is already selected. Without pointing that out, the phone
  * just looks like an ordinary phone in the list and is easy to scroll past.
+ *
+ * Deliberately does NOT read/display the phone's actual Bluetooth adapter
+ * name (e.g. via `BluetoothAdapter.getName()`) here, even though that name is
+ * exactly what the PC's scan list shows - many phones' adapter names default
+ * to "<Owner's name>'s <model>" from initial device setup, and this screen
+ * has no reason to surface that real name in the app's own UI (a screenshot
+ * or screen-share of Settings shouldn't leak it). The phrasing below points
+ * the user at their own device settings to find the name instead.
  */
 @SuppressLint("MissingPermission")
 @Composable
 private fun PairNewDeviceSection() {
-    val context = LocalContext.current
-    val bluetoothName = remember {
-        try {
-            (context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter?.name
-        } catch (e: SecurityException) {
-            null
-        }
-    }
     var discoverableSecondsLeft by remember { mutableStateOf<Int?>(null) }
     val discoverableLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -302,9 +444,9 @@ private fun PairNewDeviceSection() {
         Text(
             "Windows' \"Add a device\" (or macOS/Linux's Bluetooth pairing) only " +
                 "finds this phone while it's in discoverable mode. Tap below, allow " +
-                "the prompt, then on the PC look for" +
-                (bluetoothName?.let { " \"$it\"" } ?: " this phone") +
-                " in the scan list — not an app name — and select it.",
+                "the prompt, then on the PC look for your phone's name (check " +
+                "Settings → Bluetooth on this phone if you're not sure what " +
+                "that is) in the scan list — not an app name — and select it.",
             style = MaterialTheme.typography.bodyMedium
         )
         Button(onClick = {

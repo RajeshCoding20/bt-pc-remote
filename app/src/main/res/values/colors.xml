@@ -1,3 +1,4 @@
 <resources>
-    <color name="ic_launcher_background">#1565C0</color>
+    <!-- Sampled from the app logo's own background - see mipmap-anydpi-v26/ic_launcher.xml. -->
+    <color name="ic_launcher_background">#101B2D</color>
 </resources>

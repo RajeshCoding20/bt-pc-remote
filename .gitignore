@@ -17,3 +17,6 @@ local.properties
 
 # Claude Code tool-local config, not part of the app
 /.claude/
+
+# Claude Code session scratch files (screenshots, logs, temp scripts)
+/scratchpad/

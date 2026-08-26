@@ -181,7 +181,11 @@ class BtRemoteHidService : LifecycleService() {
 
         return NotificationCompat.Builder(this, BtRemoteApp.NOTIFICATION_CHANNEL_ID)
             .setContentTitle(title)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            // The launcher icon's foreground layer (see mipmap-anydpi-v26/ic_launcher.xml)
+            // is already a white glyph on a transparent background - exactly the shape
+            // Android wants for a status-bar icon, which renders only its alpha channel
+            // as a solid white silhouette regardless of source color.
+            .setSmallIcon(R.mipmap.ic_launcher_foreground)
             .setContentIntent(openAppIntent)
             .setOngoing(true)
             .setOnlyAlertOnce(true)

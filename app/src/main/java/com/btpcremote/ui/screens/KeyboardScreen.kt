@@ -9,8 +9,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.Redo
-import androidx.compose.material.icons.filled.Undo
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -47,9 +45,10 @@ import com.btpcremote.ui.QuickKeysBar
  * the screen via [com.btpcremote.ui.AppScreen]'s bottomBar - which
  * left a big dead gap between it and the input controls above, since this
  * screen's own content doesn't fill the whole height. It's rendered inline
- * here instead, directly under Clear/Undo/Redo, so the whole screen reads as
- * one continuous block of controls rather than two separated by empty space.
- * Touchpad is the only tab that still gets it from the shared bottomBar.
+ * here instead, directly under Clear, so the whole screen reads as one
+ * continuous block of controls rather than two separated by empty space.
+ * Touchpad is the only tab that still gets it from the shared bottomBar, and
+ * without the D-pad/Undo/Redo cluster - see [QuickKeysBar]'s own kdoc.
  */
 @Composable
 fun KeyboardScreen() {
@@ -106,6 +105,13 @@ fun KeyboardScreen() {
         )
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Undo/Redo used to live here as their own buttons - they now
+            // live in the Undo/Redo row of the D-pad's neighboring cluster
+            // below (still calling this same jumpTo(), just relocated), so
+            // Clear no longer shares this row with them. Left un-weighted
+            // (it used to be one of three equal-weight buttons) so it keeps
+            // its natural compact size instead of stretching to fill the
+            // row now that it's alone.
             OutlinedButton(
                 onClick = {
                     // Clear only ever touches the phone-side box - it must NOT
@@ -117,22 +123,11 @@ fun KeyboardScreen() {
                     fieldValue = TextFieldValue("")
                     history = listOf("")
                     historyIndex = 0
-                },
-                modifier = Modifier.weight(1f)
+                }
             ) {
                 Icon(Icons.Filled.Clear, contentDescription = null)
                 Text(" Clear")
             }
-            OutlinedButton(
-                onClick = { jumpTo(historyIndex - 1) },
-                enabled = historyIndex > 0,
-                modifier = Modifier.weight(1f)
-            ) { Icon(Icons.Filled.Undo, contentDescription = "Undo") }
-            OutlinedButton(
-                onClick = { jumpTo(historyIndex + 1) },
-                enabled = historyIndex < history.lastIndex,
-                modifier = Modifier.weight(1f)
-            ) { Icon(Icons.Filled.Redo, contentDescription = "Redo") }
         }
 
         HorizontalDivider()
@@ -142,6 +137,12 @@ fun KeyboardScreen() {
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        QuickKeysBar(modifier = Modifier.fillMaxWidth())
+        QuickKeysBar(
+            modifier = Modifier.fillMaxWidth(),
+            onUndo = { jumpTo(historyIndex - 1) },
+            undoEnabled = historyIndex > 0,
+            onRedo = { jumpTo(historyIndex + 1) },
+            redoEnabled = historyIndex < history.lastIndex
+        )
     }
 }
