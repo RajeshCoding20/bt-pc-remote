@@ -95,7 +95,12 @@ fun QuickKeysBar(
     onUndo: () -> Unit = {},
     undoEnabled: Boolean = false,
     onRedo: () -> Unit = {},
-    redoEnabled: Boolean = false
+    redoEnabled: Boolean = false,
+    // Horizontal inset for every row. Keyboard passes its own 16dp screen
+    // margin here (and no padding of its own) so chips, D-pad and clipboard
+    // row all share one left/right edge, and the chip row can scroll all the
+    // way to the screen edge instead of being clipped 16dp short of it.
+    contentPadding: Dp = 12.dp
 ) {
     if (compact) {
         CompactQuickKeysRow(modifier)
@@ -113,7 +118,7 @@ fun QuickKeysBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 12.dp, vertical = 6.dp),
+                .padding(horizontal = contentPadding, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -140,7 +145,7 @@ fun QuickKeysBar(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                    .padding(horizontal = contentPadding, vertical = 6.dp)
                     // Forces both children to the height of whichever is
                     // tallest, instead of trusting that D-pad's 3 rows and
                     // NavKeyGrid's 3 rows measure out pixel-identical on
@@ -168,7 +173,7 @@ fun QuickKeysBar(
             // horizontal padding) - ClipboardKeyRow stretches its own three
             // buttons to fill it via weight(1f), instead of shrink-wrapping
             // to a narrow row with empty space beside it.
-            ClipboardKeyRow(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp))
+            ClipboardKeyRow(modifier = Modifier.fillMaxWidth().padding(horizontal = contentPadding, vertical = 6.dp))
         }
     }
 }
@@ -257,7 +262,10 @@ private fun DPad(modifier: Modifier = Modifier) {
             // fill the extra height evenly instead of leaving it as a gap
             // at the bottom. A no-op when the panel is already exactly its
             // natural height, which is the common case.
-            verticalArrangement = Arrangement.SpaceEvenly
+            // spacedBy(gap) - the same 6dp gap NavKeyGrid uses - centered,
+            // so a panel stretched by the shared row's IntrinsicSize.Max
+            // keeps identical gaps and splits the extra height above/below.
+            verticalArrangement = Arrangement.spacedBy(gap, Alignment.CenterVertically)
         ) {
             DPadButton(Icons.Filled.KeyboardArrowUp, "Up arrow", HidKeyCodes.KEY_UP_ARROW, Modifier.size(buttonSize))
             Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
@@ -354,7 +362,9 @@ private fun NavKeyGrid(
             // spacedBy so a stretched panel (from the shared row's
             // IntrinsicSize.Max) distributes the extra height evenly
             // instead of leaving it as a gap under the last row.
-            verticalArrangement = Arrangement.SpaceEvenly
+            // Same 6dp vertical gap as DPad - SpaceEvenly used to leave these
+            // rows touching whenever the panel was exactly its natural height.
+            verticalArrangement = Arrangement.spacedBy(gap, Alignment.CenterVertically)
         ) {
             // Each row (and each button in it, via weight(1f)) fills the
             // full width this panel is given - the panel itself gets

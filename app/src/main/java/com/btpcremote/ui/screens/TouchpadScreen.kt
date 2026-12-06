@@ -21,7 +21,6 @@ import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -29,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import com.btpcremote.hid.HidBridge
+import com.btpcremote.ui.components.SwitchListItem
 import com.btpcremote.hid.MouseButtons
 import kotlin.math.roundToInt
 
@@ -42,34 +42,26 @@ fun TouchpadScreen(
     jigglerEnabled: Boolean,
     onJigglerEnabledChange: (Boolean) -> Unit
 ) {
+    // No horizontal padding on the Column itself: the Jiggler ListItem brings
+    // its own 16dp inset, the pad and button rows below add theirs.
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(16.dp)
+            .padding(bottom = 16.dp)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.padding(end = 16.dp)) {
-                Text("Jiggler", style = MaterialTheme.typography.titleMedium)
-                Text(
-                    "Nudges the mouse every few seconds to keep the PC from sleeping",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            Switch(checked = jigglerEnabled, onCheckedChange = onJigglerEnabledChange)
-        }
+        SwitchListItem(
+            title = "Jiggler",
+            description = "Nudges the mouse every few seconds to keep the PC from sleeping",
+            checked = jigglerEnabled,
+            onCheckedChange = onJigglerEnabledChange
+        )
 
         Row(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .padding(vertical = 16.dp),
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Column(
@@ -110,6 +102,7 @@ fun TouchpadScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .padding(horizontal = 16.dp)
                 .height(56.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {

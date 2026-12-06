@@ -18,22 +18,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Bluetooth
-import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Computer
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material.icons.filled.Send
-import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -42,19 +37,27 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.btpcremote.BtPermissions
 import com.btpcremote.data.AppSettings
 import com.btpcremote.data.EraseMode
 import com.btpcremote.data.NavigationStyle
+import com.btpcremote.ui.components.ChoiceListItem
+import com.btpcremote.ui.components.DependentSettings
+import com.btpcremote.ui.components.SettingsSectionHeader
+import com.btpcremote.ui.components.SliderListItem
+import com.btpcremote.ui.components.StepperListItem
+import com.btpcremote.ui.components.SwitchListItem
 
 /**
- * Organized into clearly labeled sections (Connection / Input & Control /
- * Send Text / Appearance) rather than one flat list of sliders and switches -
- * settings that belong together are grouped together, each under its own
- * icon+label header, the way a polished system settings screen reads.
+ * Settings, laid out as Material 3 list rows (see ui/components/SettingRows.kt)
+ * in five sections: Connection, Touchpad & mouse, Send Text: typing,
+ * Send Text: while sending, Appearance. Sub-settings that only apply while a
+ * switch is on (intervals, pause length, scroll amount) sit indented under it
+ * and only appear when it's on.
  */
 @Composable
 fun SettingsScreen(
@@ -86,390 +89,163 @@ fun SettingsScreen(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+            .padding(bottom = 16.dp)
     ) {
-        SectionHeader("Connection", Icons.Filled.Bluetooth)
-        RemoteEnabledSection(
-            enabled = settings.remoteEnabled,
-            onEnabledChange = onRemoteEnabledChange
+        // ---- Connection ----
+        SettingsSectionHeader("Connection")
+        // Android lets only ONE app at a time hold the Bluetooth HID Device
+        // registration; this stops the foreground service so another HID app
+        // can use it without uninstalling this one.
+        SwitchListItem(
+            title = "Remote enabled",
+            description = "Turn off to release this phone's Bluetooth keyboard/mouse connection " +
+                "so another PC remote app can use it. Only one app can hold it at a time.",
+            checked = settings.remoteEnabled,
+            onCheckedChange = onRemoteEnabledChange
         )
-        PairNewDeviceSection()
         PairedDevicesSection(
             bondedDevices = bondedDevices,
             lastConnectedAddress = settings.lastConnectedDeviceAddress,
             onConnectToDevice = onConnectToDevice,
             onRefreshDevices = onRefreshDevices
         )
+        PairNewDeviceSection()
 
-        HorizontalDivider()
+        HorizontalDivider(modifier = Modifier.padding(top = 8.dp))
 
-        SectionHeader("Input & Control", Icons.Filled.Tune)
-        LabeledSlider(
-            label = "Mouse speed",
+        // ---- Touchpad & mouse ----
+        SettingsSectionHeader("Touchpad & mouse")
+        SliderListItem(
+            title = "Mouse speed",
             value = settings.mouseSpeed,
-            onValueChange = onMouseSpeedChange
+            valueLabel = "%.1fx".format(settings.mouseSpeed),
+            onValueChange = onMouseSpeedChange,
+            valueRange = SPEED_RANGE
         )
-        LabeledSlider(
-            label = "Scroll speed",
+        SliderListItem(
+            title = "Scroll speed",
             value = settings.scrollSpeed,
-            onValueChange = onScrollSpeedChange
+            valueLabel = "%.1fx".format(settings.scrollSpeed),
+            onValueChange = onScrollSpeedChange,
+            valueRange = SPEED_RANGE
         )
-        NumberStepperRow(
-            label = "Jiggler interval (seconds)",
+        StepperListItem(
+            title = "Jiggler interval",
+            description = "Seconds between mouse nudges",
             value = settings.jigglerIntervalSeconds,
             range = 5..300,
             onValueChange = onJigglerIntervalSecondsChange
         )
 
-        HorizontalDivider()
+        HorizontalDivider(modifier = Modifier.padding(top = 8.dp))
 
-        SectionHeader("Send Text", Icons.Filled.Send)
-        AutoClearSection(
-            enabled = settings.autoClearAfterSend,
-            interval = settings.autoClearSendInterval,
-            onEnabledChange = onAutoClearAfterSendChange,
-            onIntervalChange = onAutoClearSendIntervalChange
-        )
-        EraseModeSection(
+        // ---- Send Text: typing ----
+        SettingsSectionHeader("Send Text: typing")
+        ChoiceListItem(
+            title = "Erase mode",
+            description = "What Send does to existing text before typing the new text",
+            options = listOf(
+                EraseMode.OFF to "Off",
+                EraseMode.ERASE_TO_END to "Erase to end",
+                EraseMode.INSERT_OVERWRITE to "Overwrite"
+            ),
             selected = settings.eraseMode,
             onSelect = onEraseModeChange
         )
-        PauseOnSpaceSection(
-            enabled = settings.pauseOnSpaceEnabled,
-            seconds = settings.pauseOnSpaceSeconds,
-            onEnabledChange = onPauseOnSpaceEnabledChange,
-            onSecondsChange = onPauseOnSpaceSecondsChange
-        )
-        SwitchSettingRow(
+        SwitchListItem(
             title = "Line breaks as Shift+Enter",
-            description = "Use in chat apps (ChatGPT, WhatsApp Web, Teams) so a new line doesn't send the message",
+            description = "For chat apps (ChatGPT, WhatsApp Web, Teams), so a new line doesn't send the message",
             checked = settings.newlineAsShiftEnter,
             onCheckedChange = onNewlineAsShiftEnterChange
         )
-        SwitchSettingRow(
+        SwitchListItem(
             title = "Code editor mode",
             description = "Undo the editor's auto-indent after each new line and its auto-inserted closing " +
                 "bracket. Only for editors like VS Code - elsewhere it deletes real text.",
             checked = settings.codeEditorMode,
             onCheckedChange = onCodeEditorModeChange
         )
-        AutoScrollSection(
-            enabled = settings.autoScrollWhileSendingEnabled,
-            frequency = settings.autoScrollFrequency,
-            amount = settings.autoScrollAmount,
-            onEnabledChange = onAutoScrollWhileSendingEnabledChange,
-            onFrequencyChange = onAutoScrollFrequencyChange,
-            onAmountChange = onAutoScrollAmountChange
+
+        HorizontalDivider(modifier = Modifier.padding(top = 8.dp))
+
+        // ---- Send Text: while sending ----
+        SettingsSectionHeader("Send Text: while sending")
+        SwitchListItem(
+            title = "Auto-clear message box",
+            description = "Clear the message box automatically after sending",
+            checked = settings.autoClearAfterSend,
+            onCheckedChange = onAutoClearAfterSendChange
         )
+        DependentSettings(visible = settings.autoClearAfterSend) {
+            StepperListItem(
+                title = "Clear every N sends",
+                value = settings.autoClearSendInterval,
+                range = 1..20,
+                onValueChange = onAutoClearSendIntervalChange
+            )
+        }
+        SwitchListItem(
+            title = "Pause on space",
+            description = "Pause typing for a moment every time a space is sent",
+            checked = settings.pauseOnSpaceEnabled,
+            onCheckedChange = onPauseOnSpaceEnabledChange
+        )
+        DependentSettings(visible = settings.pauseOnSpaceEnabled) {
+            StepperListItem(
+                title = "Pause length (seconds)",
+                value = settings.pauseOnSpaceSeconds,
+                range = 1..10,
+                onValueChange = onPauseOnSpaceSecondsChange
+            )
+        }
+        SwitchListItem(
+            title = "Auto-scroll while sending",
+            description = "Scroll the PC's view down periodically while typing is in progress",
+            checked = settings.autoScrollWhileSendingEnabled,
+            onCheckedChange = onAutoScrollWhileSendingEnabledChange
+        )
+        DependentSettings(visible = settings.autoScrollWhileSendingEnabled) {
+            StepperListItem(
+                title = "Scroll every N characters",
+                value = settings.autoScrollFrequency,
+                range = 5..100,
+                onValueChange = onAutoScrollFrequencyChange
+            )
+            StepperListItem(
+                title = "Scroll amount",
+                value = settings.autoScrollAmount,
+                range = 1..10,
+                onValueChange = onAutoScrollAmountChange
+            )
+        }
 
-        HorizontalDivider()
+        HorizontalDivider(modifier = Modifier.padding(top = 8.dp))
 
-        SectionHeader("Appearance", Icons.Filled.Palette)
-        NavigationStyleSection(
+        // ---- Appearance ----
+        SettingsSectionHeader("Appearance")
+        ChoiceListItem(
+            title = "Navigation style",
+            options = listOf(
+                NavigationStyle.TABS to "Tabs",
+                NavigationStyle.HAMBURGER to "Menu"
+            ),
             selected = settings.navigationStyle,
             onSelect = onNavigationStyleChange
         )
     }
 }
 
-/** A section's icon+label header - the visual anchor each group of settings below it belongs to. */
-@Composable
-private fun SectionHeader(title: String, icon: ImageVector) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-        Text(
-            title,
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.primary
-        )
-    }
-}
+private val SPEED_RANGE = 0.2f..3.0f
 
 /**
- * On/off switch for the HID foreground service itself, as opposed to a
- * per-feature toggle - this is the one thing that actually connects/
- * disconnects the phone as a Bluetooth HID device. Android allows
- * only ONE app at a time to hold the Bluetooth HID Device profile
- * registration system-wide, and this service holds it for as long as it's
- * running - which, without this switch, was forever once started, since
- * nothing else ever stopped it. Turning this off is the only way to free that
- * slot for another Bluetooth HID app (e.g. a Play Store PC remote) without
- * uninstalling this one.
- */
-@Composable
-private fun RemoteEnabledSection(enabled: Boolean, onEnabledChange: (Boolean) -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(modifier = Modifier.padding(end = 16.dp)) {
-            Text("Remote enabled", style = MaterialTheme.typography.titleSmall)
-            Text(
-                "Turn off to fully release this phone's Bluetooth HID connection - " +
-                    "e.g. to let a different PC remote app use it instead. Only one " +
-                    "app can hold it at a time.",
-                style = MaterialTheme.typography.bodyMedium
-            )
-        }
-        Switch(checked = enabled, onCheckedChange = onEnabledChange)
-    }
-}
-
-/**
- * Send Text: whether the message box clears itself after sending, and how
- * often - see [AppSettings.autoClearAfterSend]/[AppSettings.autoClearSendInterval].
- * An interval of 1 reads as "clear every time" ("once" per send); the
- * stepper only appears once the feature is switched on, since it's
- * meaningless otherwise.
- */
-@Composable
-private fun AutoClearSection(
-    enabled: Boolean,
-    interval: Int,
-    onEnabledChange: (Boolean) -> Unit,
-    onIntervalChange: (Int) -> Unit
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.padding(end = 16.dp)) {
-                Text("Auto-clear message box", style = MaterialTheme.typography.titleSmall)
-                Text(
-                    "Clears the message box automatically after it's sent",
-                    style = MaterialTheme.typography.bodyMedium
-                )
-            }
-            Switch(checked = enabled, onCheckedChange = onEnabledChange)
-        }
-        if (enabled) {
-            NumberStepperRow(
-                label = "Clear every N send(s)",
-                value = interval,
-                range = 1..20,
-                onValueChange = onIntervalChange
-            )
-        }
-    }
-}
-
-/**
- * Send Text's erase-mode selector - see [EraseMode] for what each mode does.
- * Three mutually-exclusive chips (only one active at a time, including Off)
- * rather than a switch, since this is a "which one of three things" choice,
- * not an on/off toggle.
- */
-@Composable
-private fun EraseModeSection(selected: EraseMode, onSelect: (EraseMode) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Erase mode", style = MaterialTheme.typography.titleSmall)
-        Text(
-            "What Send does to existing text before typing the new text",
-            style = MaterialTheme.typography.bodyMedium
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(
-                selected = selected == EraseMode.OFF,
-                onClick = { onSelect(EraseMode.OFF) },
-                label = { Text("Off") }
-            )
-            FilterChip(
-                selected = selected == EraseMode.ERASE_TO_END,
-                onClick = { onSelect(EraseMode.ERASE_TO_END) },
-                label = { Text("Erase to end") }
-            )
-            FilterChip(
-                selected = selected == EraseMode.INSERT_OVERWRITE,
-                onClick = { onSelect(EraseMode.INSERT_OVERWRITE) },
-                label = { Text("Insert/Overwrite") }
-            )
-        }
-    }
-}
-
-/**
- * Send Text: pauses the auto-typing sequence for [seconds] every time it
- * encounters a space character - e.g. to give a slow-to-render UI time to
- * catch up mid-sentence. Off by default; the stepper only appears once
- * switched on, same pattern as [AutoClearSection]'s interval.
- */
-@Composable
-private fun PauseOnSpaceSection(
-    enabled: Boolean,
-    seconds: Int,
-    onEnabledChange: (Boolean) -> Unit,
-    onSecondsChange: (Int) -> Unit
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.padding(end = 16.dp)) {
-                Text("Pause on space", style = MaterialTheme.typography.titleSmall)
-                Text(
-                    "Pauses typing for a moment every time a space is sent",
-                    style = MaterialTheme.typography.bodyMedium
-                )
-            }
-            Switch(checked = enabled, onCheckedChange = onEnabledChange)
-        }
-        if (enabled) {
-            NumberStepperRow(
-                label = "Pause length (seconds)",
-                value = seconds,
-                range = 1..10,
-                onValueChange = onSecondsChange
-            )
-        }
-    }
-}
-
-/**
- * Send Text: interleaves periodic scroll-down commands with typing while a
- * send is in progress, so the PC's view keeps pace with a long paste instead
- * of typing off the bottom of a fixed viewport. Off by default; both steppers
- * (how often, how far) only appear once switched on.
- */
-@Composable
-private fun AutoScrollSection(
-    enabled: Boolean,
-    frequency: Int,
-    amount: Int,
-    onEnabledChange: (Boolean) -> Unit,
-    onFrequencyChange: (Int) -> Unit,
-    onAmountChange: (Int) -> Unit
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.padding(end = 16.dp)) {
-                Text("Auto-scroll while sending", style = MaterialTheme.typography.titleSmall)
-                Text(
-                    "Scrolls the PC's view down periodically while typing is in progress",
-                    style = MaterialTheme.typography.bodyMedium
-                )
-            }
-            Switch(checked = enabled, onCheckedChange = onEnabledChange)
-        }
-        if (enabled) {
-            NumberStepperRow(
-                label = "Scroll every N character(s)",
-                value = frequency,
-                range = 5..100,
-                onValueChange = onFrequencyChange
-            )
-            NumberStepperRow(
-                label = "Scroll amount",
-                value = amount,
-                range = 1..10,
-                onValueChange = onAmountChange
-            )
-        }
-    }
-}
-
-/** Title + description + trailing switch - same layout as the other toggle rows on this screen. */
-@Composable
-private fun SwitchSettingRow(
-    title: String,
-    description: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(modifier = Modifier.weight(1f).padding(end = 16.dp)) {
-            Text(title, style = MaterialTheme.typography.titleSmall)
-            Text(description, style = MaterialTheme.typography.bodyMedium)
-        }
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
-    }
-}
-
-/** A labeled -/value/+ row for a small persisted integer setting - used for send-interval and jiggler-interval. */
-@Composable
-private fun NumberStepperRow(label: String, value: Int, range: IntRange, onValueChange: (Int) -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(label, style = MaterialTheme.typography.bodyLarge)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { onValueChange((value - 1).coerceIn(range)) }, enabled = value > range.first) {
-                Icon(Icons.Filled.Remove, contentDescription = "Decrease")
-            }
-            Text(
-                "$value",
-                style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.padding(horizontal = 4.dp)
-            )
-            IconButton(onClick = { onValueChange((value + 1).coerceIn(range)) }, enabled = value < range.last) {
-                Icon(Icons.Filled.Add, contentDescription = "Increase")
-            }
-        }
-    }
-}
-
-/**
- * Purely cosmetic navigation preference - both styles reach the exact same
- * tabs and screens, see [NavigationStyle]. Shown as two selectable chips
- * rather than a single on/off switch since "which of two named things" reads
- * more clearly than an unlabeled toggle would for a setting like this.
- */
-@Composable
-private fun NavigationStyleSection(selected: NavigationStyle, onSelect: (NavigationStyle) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Navigation style", style = MaterialTheme.typography.titleSmall)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(
-                selected = selected == NavigationStyle.TABS,
-                onClick = { onSelect(NavigationStyle.TABS) },
-                label = { Text("Tabs") }
-            )
-            FilterChip(
-                selected = selected == NavigationStyle.HAMBURGER,
-                onClick = { onSelect(NavigationStyle.HAMBURGER) },
-                label = { Text("Menu") }
-            )
-        }
-    }
-}
-
-/**
- * Registering the HID Device profile does NOT make this phone show up in
- * Windows' (or macOS's/Linux's) "Add a device" scan - Android phones aren't
- * discoverable by default, and nothing elsewhere in this app ever requested
- * that. This is the one place that does: it fires [BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE],
- * which pops the system consent dialog and, once accepted, makes the phone
- * visible to a fresh inquiry scan for [DISCOVERABLE_DURATION_SECONDS].
+ * Registering the HID Device profile does NOT make this phone show up in the
+ * PC's "Add a device" scan - Android phones aren't discoverable by default.
+ * This fires [BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE] (system consent
+ * dialog) to make it visible for [DISCOVERABLE_DURATION_SECONDS].
  *
- * One easy-to-miss detail worth calling out in the UI itself: the PC's scan
- * list shows this phone under its own system Bluetooth adapter name (Settings
- * > Bluetooth > device name), NOT the app-level SDP service name ("BT PC
- * Remote") - that only surfaces once the PC queries service records, normally
- * after the phone is already selected. Without pointing that out, the phone
- * just looks like an ordinary phone in the list and is easy to scroll past.
- *
- * Deliberately does NOT read/display the phone's actual Bluetooth adapter
- * name (e.g. via `BluetoothAdapter.getName()`) here, even though that name is
- * exactly what the PC's scan list shows - many phones' adapter names default
- * to "<Owner's name>'s <model>" from initial device setup, and this screen
- * has no reason to surface that real name in the app's own UI (a screenshot
- * or screen-share of Settings shouldn't leak it). The phrasing below points
- * the user at their own device settings to find the name instead.
+ * The PC's scan list shows the phone's own Bluetooth name, not "BT PC Remote".
+ * That name is deliberately NOT read and displayed here: it often defaults to
+ * "<Owner's name>'s <model>", and a screenshot of Settings shouldn't leak it.
  */
 @SuppressLint("MissingPermission")
 @Composable
@@ -509,37 +285,43 @@ private fun PairNewDeviceSection() {
         if (granted) launchDiscoverable()
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Pair a new PC", style = MaterialTheme.typography.titleSmall)
-        Text(
-            "Windows' \"Add a device\" (or macOS/Linux's Bluetooth pairing) only " +
-                "finds this phone while it's in discoverable mode. Tap below, allow " +
-                "the prompt, then on the PC look for your phone's name (check " +
-                "Settings → Bluetooth on this phone if you're not sure what " +
-                "that is) in the scan list — not an app name — and select it.",
-            style = MaterialTheme.typography.bodyMedium
+    Column {
+        ListItem(
+            headlineContent = { Text("Pair a new PC") },
+            supportingContent = {
+                Text(
+                    "Makes this phone visible for 2 minutes. On the PC, open \"Add a device\" " +
+                        "and pick your phone's own Bluetooth name (not \"BT PC Remote\")."
+                )
+            },
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent)
         )
-        Button(onClick = {
-            if (BtPermissions.hasAdvertise(context)) {
-                launchDiscoverable()
-            } else {
-                advertisePermissionLauncher.launch(Manifest.permission.BLUETOOTH_ADVERTISE)
-            }
-        }) {
-            Text("Pair New Device")
+        FilledTonalButton(
+            onClick = {
+                if (BtPermissions.hasAdvertise(context)) {
+                    launchDiscoverable()
+                } else {
+                    advertisePermissionLauncher.launch(Manifest.permission.BLUETOOTH_ADVERTISE)
+                }
+            },
+            modifier = Modifier.padding(horizontal = 16.dp)
+        ) {
+            Text("Make phone discoverable")
         }
         if (advertiseDenied) {
             Text(
                 "Pairing needs the \"Nearby devices\" permission - allow it in this app's system settings.",
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.error
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
             )
         }
         discoverableSecondsLeft?.let { seconds ->
             Text(
-                "Discoverable for $seconds seconds — open \"Add a device\" on the PC now.",
+                "Discoverable for $seconds seconds - open \"Add a device\" on the PC now.",
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.primary
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
             )
         }
     }
@@ -554,13 +336,19 @@ private fun PairedDevicesSection(
     onConnectToDevice: (BluetoothDevice) -> Unit,
     onRefreshDevices: () -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 4.dp, top = 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("Saved / paired devices", style = MaterialTheme.typography.titleSmall)
+            Text(
+                "Paired devices",
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
             IconButton(onClick = onRefreshDevices) {
                 Icon(Icons.Filled.Refresh, contentDescription = "Refresh paired devices")
             }
@@ -568,19 +356,18 @@ private fun PairedDevicesSection(
 
         if (bondedDevices.isEmpty()) {
             Text(
-                "No paired Bluetooth devices found. Pair with a PC in Android's " +
-                    "Bluetooth settings first, then refresh here.",
-                style = MaterialTheme.typography.bodyLarge
+                "No paired Bluetooth devices found. Pair with a PC first (below, or in " +
+                    "Android's Bluetooth settings), then refresh.",
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
             )
         } else {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                bondedDevices.forEach { device ->
-                    PairedDeviceRow(
-                        device = device,
-                        isLastConnected = device.address == lastConnectedAddress,
-                        onConnect = { onConnectToDevice(device) }
-                    )
-                }
+            bondedDevices.forEach { device ->
+                PairedDeviceRow(
+                    device = device,
+                    isLastConnected = device.address == lastConnectedAddress,
+                    onConnect = { onConnectToDevice(device) }
+                )
             }
         }
     }
@@ -599,34 +386,17 @@ private fun PairedDeviceRow(
         device.address
     }
 
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column {
-            Text(name, style = MaterialTheme.typography.bodyLarge)
-            if (isLastConnected) {
-                Text(
-                    "Last connected",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
-        }
-        Button(onClick = onConnect) { Text("Connect") }
-    }
-}
-
-@Composable
-private fun LabeledSlider(label: String, value: Float, onValueChange: (Float) -> Unit) {
-    Column {
-        Text("$label: ${"%.1f".format(value)}x", style = MaterialTheme.typography.bodyLarge)
-        Slider(
-            value = value,
-            onValueChange = onValueChange,
-            valueRange = 0.2f..3.0f,
-            modifier = Modifier.fillMaxWidth()
-        )
-    }
+    ListItem(
+        leadingContent = { Icon(Icons.Filled.Computer, contentDescription = null) },
+        headlineContent = { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        supportingContent = if (isLastConnected) {
+            { Text("Last connected", color = MaterialTheme.colorScheme.primary) }
+        } else null,
+        // TextButton (not a filled Button) keeps the trailing slot narrow, so
+        // "Connect" stays on one line even at the largest font size.
+        trailingContent = {
+            TextButton(onClick = onConnect) { Text("Connect", maxLines = 1) }
+        },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent)
+    )
 }

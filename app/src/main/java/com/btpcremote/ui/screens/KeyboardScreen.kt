@@ -2,17 +2,16 @@ package com.btpcremote.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,15 +38,15 @@ import com.btpcremote.ui.QuickKeysBar
  * Mode). Because of that mirroring, Undo/Redo here don't just rewind the
  * phone-side text - they send the matching Backspace/retype keystrokes so the
  * PC stays in sync with whatever the box now shows, same as normal typing
- * does. Clear is the one deliberate exception: it only resets what's shown in
- * this box, with no keystrokes sent - see its own kdoc below for why.
+ * does. Clear (the x inside the field) is the one exception: it only resets what's shown in
+ * this box, with no keystrokes sent - see the comment on its trailingIcon.
  *
  * Special keys (Esc/Tab/Enter/Backspace/arrows) used to live in the shared
  * [com.btpcremote.ui.QuickKeysBar], pinned to the very bottom of
  * the screen via [com.btpcremote.ui.AppScreen]'s bottomBar - which
  * left a big dead gap between it and the input controls above, since this
  * screen's own content doesn't fill the whole height. It's rendered inline
- * here instead, directly under Clear, so the whole screen reads as one
+ * here instead, directly under the text field, so the whole screen reads as one
  * continuous block of controls rather than two separated by empty space.
  * Touchpad is the only tab that still gets it from the shared bottomBar, and
  * without the D-pad/Undo/Redo cluster - see [QuickKeysBar]'s own kdoc.
@@ -101,17 +100,18 @@ fun KeyboardScreen() {
         fieldValue.text.filter { KeyCharMap.keystrokeFor(it) == null }
     }
 
+    // Scrollable, so on a short screen (landscape, large font) the key
+    // clusters scroll instead of the last row being squeezed to a sliver -
+    // the old fixed-height Column gave Cut/Copy/Paste only whatever height
+    // was left over. One 16dp horizontal margin for everything: the text
+    // field pads itself, QuickKeysBar gets it as contentPadding.
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+            .verticalScroll(rememberScrollState())
+            .padding(vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Text(
-            "Type below - each key is sent to the PC as you type it.",
-            style = MaterialTheme.typography.bodyLarge
-        )
-
         OutlinedTextField(
             value = fieldValue,
             onValueChange = { new ->
@@ -128,9 +128,24 @@ fun KeyboardScreen() {
             },
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 96.dp), // a bit taller than a single-line field, so more of what's typed stays visible
+                .padding(horizontal = 16.dp),
             minLines = 3,
-            label = { Text("Live keyboard input") },
+            label = { Text("Live keyboard") },
+            placeholder = { Text("Each key is sent to the PC as you type") },
+            // Clear only resets this box - it must NOT send Backspaces to the
+            // PC, unlike every other action here. Useful when the box has
+            // become a long scroll of already-sent text.
+            trailingIcon = if (fieldValue.text.isNotEmpty()) {
+                {
+                    IconButton(onClick = {
+                        fieldValue = TextFieldValue("")
+                        history = listOf("")
+                        historyIndex = 0
+                    }) {
+                        Icon(Icons.Filled.Clear, contentDescription = "Clear box (nothing is sent to the PC)")
+                    }
+                }
+            } else null,
             // Autocorrect rewrites whole words after the fact, which turns
             // into bursts of Backspace + retype on the PC.
             keyboardOptions = KeyboardOptions(
@@ -143,41 +158,15 @@ fun KeyboardScreen() {
             } else null
         )
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            // Undo/Redo used to live here as their own buttons - they now
-            // live in the Undo/Redo row of the D-pad's neighboring cluster
-            // below (still calling this same jumpTo(), just relocated), so
-            // Clear no longer shares this row with them. Left un-weighted
-            // (it used to be one of three equal-weight buttons) so it keeps
-            // its natural compact size instead of stretching to fill the
-            // row now that it's alone.
-            OutlinedButton(
-                onClick = {
-                    // Clear only ever touches the phone-side box - it must NOT
-                    // send Backspaces to "undo" what's already been typed on
-                    // the PC, unlike every other action here. Useful when the
-                    // box has become a long scroll of already-sent text and
-                    // you just want a clean slate to keep typing into, while
-                    // knowing the PC already has everything typed so far.
-                    fieldValue = TextFieldValue("")
-                    history = listOf("")
-                    historyIndex = 0
-                }
-            ) {
-                Icon(Icons.Filled.Clear, contentDescription = null)
-                Text(" Clear")
-            }
-        }
-
-        HorizontalDivider()
-
         Text(
             "Quick keys",
             style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 16.dp, top = 4.dp)
         )
         QuickKeysBar(
             modifier = Modifier.fillMaxWidth(),
+            contentPadding = 16.dp,
             onUndo = { jumpTo(historyIndex - 1) },
             undoEnabled = historyIndex > 0,
             onRedo = { jumpTo(historyIndex + 1) },

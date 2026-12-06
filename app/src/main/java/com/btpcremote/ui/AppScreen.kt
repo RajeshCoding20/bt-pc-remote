@@ -1,6 +1,7 @@
 package com.btpcremote.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
@@ -13,28 +14,24 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalDrawerSheet
-import androidx.compose.material3.ModalNavigationDrawer
-import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,7 +56,6 @@ import com.btpcremote.ui.screens.SettingsScreen
 import com.btpcremote.ui.screens.ShortcutsScreen
 import com.btpcremote.ui.screens.SystemControlScreen
 import com.btpcremote.ui.screens.TouchpadScreen
-import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -83,8 +79,7 @@ fun AppScreen(viewModel: AppViewModel = viewModel()) {
     val selectedTabIndex = tabs.indexOfFirst { it.route == currentRoute }.coerceAtLeast(0)
     val useHamburgerNav = settings.navigationStyle == NavigationStyle.HAMBURGER
     val imeVisible = WindowInsets.isImeVisible
-    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
-    val drawerScope = rememberCoroutineScope()
+    var menuExpanded by remember { mutableStateOf(false) }
 
     // The mini touchpad only makes sense where you'd otherwise have to leave
     // the tab to move the cursor - not on Touchpad itself (already is one),
@@ -103,45 +98,7 @@ fun AppScreen(viewModel: AppViewModel = viewModel()) {
     val quickKeysBarRelevant = currentRoute == AppDestination.Touchpad.route
     var mouseOverlayEnabled by remember { mutableStateOf(false) }
 
-    ModalNavigationDrawer(
-        drawerState = drawerState,
-        gesturesEnabled = useHamburgerNav,
-        drawerContent = {
-            ModalDrawerSheet {
-                Text(
-                    stringResource(R.string.app_name),
-                    style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.padding(16.dp)
-                )
-                HorizontalDivider()
-                // spacedBy (rather than per-item padding) guarantees a fixed
-                // gap between every item regardless of how tall any one of
-                // them renders - see the Tabs-mode Tab labels below for the
-                // other half of this fix; both used to be able to let a
-                // longer label's text collide with its neighbor.
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    tabs.forEach { destination ->
-                        NavigationDrawerItem(
-                            label = {
-                                Text(
-                                    stringResource(destination.labelRes),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            },
-                            icon = { Icon(destination.icon, contentDescription = null) },
-                            selected = destination.route == currentRoute,
-                            onClick = {
-                                navController.navigate(destination.route) { launchSingleTop = true }
-                                drawerScope.launch { drawerState.close() }
-                            },
-                            modifier = Modifier.padding(horizontal = 12.dp)
-                        )
-                    }
-                }
-            }
-        }
-    ) {
+    run {
         Scaffold(
             topBar = {
                 // Landscape + keyboard on Send Text: the ~64dp title bar would
@@ -155,12 +112,60 @@ fun AppScreen(viewModel: AppViewModel = viewModel()) {
                     if (!hideTopBarForIme) TopAppBar(
                         navigationIcon = {
                             if (useHamburgerNav) {
-                                IconButton(onClick = { drawerScope.launch { drawerState.open() } }) {
-                                    Icon(Icons.Filled.Menu, contentDescription = "Open navigation menu")
+                                // Compact dropdown anchored to the menu icon -
+                                // only as wide as its labels and as tall as its
+                                // 8 items. Replaces a ModalNavigationDrawer
+                                // whose default 360dp sheet covered ~94% of a
+                                // phone screen to show 8 short labels.
+                                Box {
+                                    IconButton(onClick = { menuExpanded = true }) {
+                                        Icon(Icons.Filled.Menu, contentDescription = "Open navigation menu")
+                                    }
+                                    DropdownMenu(
+                                        expanded = menuExpanded,
+                                        onDismissRequest = { menuExpanded = false }
+                                    ) {
+                                        tabs.forEach { destination ->
+                                            val isCurrent = destination.route == currentRoute
+                                            DropdownMenuItem(
+                                                text = {
+                                                    Text(
+                                                        stringResource(destination.labelRes),
+                                                        color = if (isCurrent) MaterialTheme.colorScheme.primary
+                                                        else MaterialTheme.colorScheme.onSurface
+                                                    )
+                                                },
+                                                leadingIcon = {
+                                                    Icon(
+                                                        destination.icon,
+                                                        contentDescription = null,
+                                                        tint = if (isCurrent) MaterialTheme.colorScheme.primary
+                                                        else MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                },
+                                                trailingIcon = if (isCurrent) {
+                                                    { Icon(Icons.Filled.Check, contentDescription = "Current") }
+                                                } else null,
+                                                onClick = {
+                                                    menuExpanded = false
+                                                    navController.navigate(destination.route) { launchSingleTop = true }
+                                                }
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         },
-                        title = { Text(stringResource(R.string.app_name)) },
+                        // With no tab row to show where you are, Menu mode
+                        // titles the bar with the current screen instead.
+                        title = {
+                            Text(
+                                if (useHamburgerNav) stringResource(tabs[selectedTabIndex].labelRes)
+                                else stringResource(R.string.app_name),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
                         actions = {
                             ConnectionStatusChip(connectionState)
                         }
@@ -186,8 +191,7 @@ fun AppScreen(viewModel: AppViewModel = viewModel()) {
                                         // maxLines/ellipsis so a longer label
                                         // (e.g. "Send Text") can never wrap to
                                         // a second line and collide with the
-                                        // tab next to it - see the drawer's
-                                        // matching fix above.
+                                        // tab next to it.
                                         Text(
                                             stringResource(destination.labelRes),
                                             maxLines = 1,
