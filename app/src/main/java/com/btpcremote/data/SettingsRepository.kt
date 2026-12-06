@@ -13,7 +13,7 @@ import java.util.UUID
 
 private val Context.dataStore by preferencesDataStore(name = "app_settings")
 
-/** Persisted user preferences: mouse/scroll/gyro tuning, mode toggle, shortcuts, device history. */
+/** Persisted user preferences: mouse/scroll tuning, Send Text options, shortcuts, device history. */
 data class AppSettings(
     val mouseSpeed: Float = 1.0f,
     val scrollSpeed: Float = 1.0f,

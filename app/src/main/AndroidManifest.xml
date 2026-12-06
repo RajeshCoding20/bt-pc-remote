@@ -34,11 +34,6 @@
     <uses-feature
         android:name="android.hardware.bluetooth"
         android:required="true" />
-    <!-- Tilt-to-move touchpad reads the motion sensors directly; no runtime
-         permission is required for the gyroscope/accelerometer. -->
-    <uses-feature
-        android:name="android.hardware.sensor.gyroscope"
-        android:required="false" />
 
     <application
         android:name=".BtRemoteApp"

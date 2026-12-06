@@ -57,8 +57,8 @@ SDK, emulators, and SDK Platform-Tools (which provides `adb`).
 
 - Download: https://developer.android.com/studio
 - Any recent stable release works (this project was built with an
-  AGP-8.5.2-compatible Android Studio release — Koala/2024.1 or newer is
-  safe).
+  AGP-8.13-compatible Android Studio release — Narwhal 3/2025.1.3 or
+  newer).
 - During first-run setup, let it install the **Android SDK**,
   **Android SDK Platform-Tools**, and **Android SDK Build-Tools** — these
   are required, not optional, extras.
@@ -112,9 +112,9 @@ app depends on requires API 28+.
 
 If cloning fresh:
 ```
-git clone <repo-url> Bluetooth_Keyboard
+git clone <repo-url> bt-remote
 ```
-If the folder already exists (as it does here, at `D:\Bluetooth_Keyboard`),
+If the folder already exists (as it does here, at `D:\bt-remote`),
 skip cloning and just confirm the folder is present.
 
 **→ Wait for confirmation the folder exists / clone finished before
@@ -124,7 +124,7 @@ proceeding.**
 
 At the project root you should see:
 ```
-Bluetooth_Keyboard/
+bt-remote/
 ├── app/
 │   ├── build.gradle.kts          (module-level Gradle config — package name, SDK versions, dependencies)
 │   ├── proguard-rules.pro
@@ -169,11 +169,11 @@ path for that machine.
 ### 2.4 Opening in Android Studio
 
 1. Android Studio → **Open** → select the project root folder
-   (`Bluetooth_Keyboard`, the one containing `settings.gradle.kts`).
+   (`bt-remote`, the one containing `settings.gradle.kts`).
 2. Wait for the initial **Gradle sync** to finish (progress bar at the
    bottom of the window). This can take several minutes on first open —
-   it downloads the Gradle distribution (version 8.7, via the wrapper),
-   Android Gradle Plugin 8.5.2, Kotlin 1.9.24, and all Compose/AndroidX
+   it downloads the Gradle distribution (version 8.13, via the wrapper),
+   Android Gradle Plugin 8.13.0, Kotlin 1.9.24, and all Compose/AndroidX
    dependencies listed in `gradle/libs.versions.toml`.
 3. **Expected success:** the bottom status bar shows "Gradle sync finished"
    (or similar) with no red error banner at the top of the editor.
@@ -186,10 +186,10 @@ proceeding to Section 3.**
 ## 3. BUILD COMMANDS
 
 These use the Gradle wrapper (`gradlew`), so no separate Gradle install is
-needed — it downloads/uses exactly Gradle 8.7 automatically.
+needed — it downloads/uses exactly Gradle 8.13 automatically.
 
 All commands below are run from the project root
-(`D:\Bluetooth_Keyboard` in this environment).
+(`D:\bt-remote` in this environment).
 
 ### 3.1 Build a debug APK
 
@@ -229,7 +229,7 @@ After a successful `assembleDebug`, the APK is at:
 ```
 app/build/outputs/apk/debug/app-debug.apk
 ```
-(i.e. `D:\Bluetooth_Keyboard\app\build\outputs\apk\debug\app-debug.apk` in
+(i.e. `D:\bt-remote\app\build\outputs\apk\debug\app-debug.apk` in
 this environment).
 
 **→ Wait for the user to confirm `BUILD SUCCESSFUL` (or paste the failure)

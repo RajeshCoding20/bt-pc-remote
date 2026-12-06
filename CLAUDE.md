@@ -18,13 +18,16 @@ scratch**, not a fork or reuse of that codebase.
   connection is actually dead — build state handling correctly from the start
   rather than patching it later
 
-### 2. Phone Mode / Laptop Mode toggle
-- Toggle switch at top of app
-- **Phone Mode**: normal phone behavior, copy/paste stays on the phone only
-- **Laptop Mode**: user manually pastes copied text into an in-app text field
-  (like the Claude/ChatGPT message box) and taps Send
+### 2. Send Text (phone → PC text typing)
+- Dedicated **Send Text** tab: the user pastes copied text into an in-app
+  text box (like the Claude/ChatGPT message box) and taps Send
 - On Send, the app converts the text to keystrokes and sends them over
   Bluetooth HID, character by character, as if typed on a real keyboard
+- Sending runs in the foreground service (not the UI), so it keeps going if
+  the app is backgrounded or swiped from Recents; the notification shows
+  progress with Pause/Resume and Stop actions
+- Optional typing speed, pause, erase mode, code-editor mode, auto-scroll
+  and auto-clear settings
 - **Decision made**: do NOT attempt automatic/background clipboard reading —
   Android 10+ restricts background clipboard access for privacy reasons, and
   auto-read is unreliable/permission-fragile. Manual paste-into-box-then-send
@@ -35,16 +38,19 @@ scratch**, not a fork or reuse of that codebase.
   not part of this build.
 
 ### 3. Feature tabs
-- **Touchpad**: cursor move, scroll, click, right-click, tilt-to-move via gyro
+- **Touchpad**: cursor move, scroll strip, left/right click, Jiggler (keeps the
+  PC awake; runs in the service), quick-keys bar
 - **Keyboard**: full keyboard for typing directly
 - **Shortcuts**: user-defined custom key combinations, saved
 - **Media controls**: play/pause, volume, next/previous track
 - **System Control**: lock, sleep, restart, shutdown — Windows only for now
 - **Presentation mode**: next/prev slide, pointer control
-- **Settings**: mouse speed, scroll speed, gyro sensitivity, saved/paired devices
+- **Send Text**: see section 2
+- **Settings**: mouse speed, scroll speed, Send Text options, Jiggler interval,
+  appearance, saved/paired devices
 
 ### 4. Platform compatibility
-- Touchpad, Keyboard, Shortcuts, Media, Presentation: Windows, macOS, Linux
+- Touchpad, Keyboard, Send Text, Shortcuts, Media, Presentation: Windows, macOS, Linux
 - System Control (shutdown/restart/lock): Windows only for now
 
 ### 5. Ground rules
@@ -54,6 +60,14 @@ scratch**, not a fork or reuse of that codebase.
 - Built with Android Studio (Kotlin), Bluetooth HID Device profile
   (`BluetoothHidDevice` API), similar architecture pattern to standard
   Android HID remote apps (foreground service + Compose UI)
+
+## Future ideas (NOT implemented)
+These appeared in earlier versions of this spec but are not in the app today.
+Do not describe them as current features; build them only if explicitly asked.
+- **Tilt-to-move**: moving the cursor by tilting the phone (gyroscope)
+- **Gyro sensitivity** setting (only meaningful with tilt-to-move)
+- **Phone Mode / Laptop Mode toggle** at the top of the app — replaced by the
+  always-available Send Text tab
 
 ## Reference context
 The user evaluated jqssun/android-bt-remote (a fork of Atharok/BtRemote) first,
