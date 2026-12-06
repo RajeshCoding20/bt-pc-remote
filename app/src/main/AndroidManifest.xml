@@ -24,6 +24,10 @@
     <!-- Persistent status notification (API 33+ requires runtime request) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- Partial wakelock, held only while Send Text is typing or the Jiggler
+         is on, so a locked, unplugged phone keeps that work running -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
     <!-- Classic Bluetooth is mandatory: the app is a Bluetooth HID device and
          does nothing without it, so Play shouldn't offer it to devices that
          lack it. (It never uses Bluetooth LE, so no bluetooth_le entry.) -->

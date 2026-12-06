@@ -55,7 +55,7 @@ import com.btpcremote.hid.HidBridge
 import com.btpcremote.hid.HidKeyCodes
 import com.btpcremote.hid.KeyStroke
 import com.btpcremote.hid.MouseButtons
-import kotlin.math.roundToInt
+import com.btpcremote.ui.touch.MotionAccumulator
 
 /**
  * Compact, one-tap row of special keys and common Ctrl combos. Wired once in
@@ -434,11 +434,13 @@ fun MiniTouchpadStrip(mouseSpeed: Float, modifier: Modifier = Modifier) {
             .padding(horizontal = 12.dp, vertical = 4.dp)
             .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(12.dp))
             .pointerInput(mouseSpeed) {
-                detectDragGestures { change, dragAmount ->
+                // Same sub-pixel carry as the Touchpad tab - see MotionAccumulator.
+                val motion = MotionAccumulator()
+                detectDragGestures(onDragStart = { motion.reset() }) { change, dragAmount ->
                     change.consume()
-                    val dx = (dragAmount.x * mouseSpeed).roundToInt().coerceIn(-127, 127)
-                    val dy = (dragAmount.y * mouseSpeed).roundToInt().coerceIn(-127, 127)
-                    HidBridge.sendMouseReport(0, dx.toByte(), dy.toByte(), 0)
+                    motion.add(dragAmount.x * mouseSpeed, dragAmount.y * mouseSpeed) { dx, dy ->
+                        HidBridge.sendMouseReport(0, dx.toByte(), dy.toByte(), 0)
+                    }
                 }
             }
             .pointerInput(Unit) {

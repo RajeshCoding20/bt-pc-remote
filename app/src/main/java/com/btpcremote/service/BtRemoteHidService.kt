@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.annotation.SuppressLint
+import android.os.PowerManager
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
@@ -18,10 +19,19 @@ import com.btpcremote.BtPermissions
 import com.btpcremote.BtRemoteApp
 import com.btpcremote.MainActivity
 import com.btpcremote.R
+import com.btpcremote.data.AppSettings
 import com.btpcremote.data.SettingsRepository
 import com.btpcremote.hid.BluetoothHidManager
 import com.btpcremote.hid.ConnectionState
 import com.btpcremote.hid.HidBridge
+import com.btpcremote.session.RemoteSession
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -35,6 +45,7 @@ class BtRemoteHidService : LifecycleService() {
 
     private lateinit var hidManager: BluetoothHidManager
     private lateinit var settingsRepository: SettingsRepository
+    private var wakeLock: PowerManager.WakeLock? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -51,7 +62,7 @@ class BtRemoteHidService : LifecycleService() {
             return
         }
         try {
-            startForegroundWithNotification(ConnectionState.Unregistered)
+            startForegroundWithNotification(NotificationModel(ConnectionState.Unregistered, false, null, false))
         } catch (e: SecurityException) {
             Log.e(TAG, "onCreate: startForeground rejected", e)
             stopSelf()
@@ -62,11 +73,52 @@ class BtRemoteHidService : LifecycleService() {
         hidManager = BluetoothHidManager(applicationContext)
         HidBridge.attach(hidManager, lifecycleScope)
 
+        // Jiggler and Send Text run here, on the service's scope, so they
+        // keep going when the UI is swiped away (see RemoteSession's kdoc).
+        val settingsState = settingsRepository.settings
+            .stateIn(lifecycleScope, SharingStarted.Eagerly, AppSettings())
+        RemoteSession.attach(lifecycleScope) { settingsState.value }
+
         lifecycleScope.launch {
             hidManager.connectionState.collect { state ->
                 Log.d(TAG, "connectionState -> $state")
-                updateNotification(state)
             }
+        }
+
+        // One notification for link state + any running work. conflate() +
+        // a short delay caps updates at a few per second - a send changes
+        // progress every character, which would otherwise spam notify().
+        lifecycleScope.launch {
+            combine(
+                hidManager.connectionState,
+                RemoteSession.jigglerEnabled,
+                RemoteSession.progress,
+                RemoteSession.isPaused
+            ) { state, jiggler, progress, paused -> NotificationModel(state, jiggler, progress, paused) }
+                .conflate()
+                .collect { model ->
+                    updateNotification(model)
+                    delay(NOTIFICATION_MIN_INTERVAL_MS)
+                }
+        }
+
+        // Partial wakelock only while work is running, so a locked, unplugged
+        // phone can't suspend the CPU mid-send or between Jiggler nudges.
+        // Re-acquired with a timeout on a loop (never held open-ended), and
+        // released the moment the work stops.
+        lifecycleScope.launch {
+            combine(RemoteSession.isSending, RemoteSession.jigglerEnabled) { sending, jiggler -> sending || jiggler }
+                .distinctUntilChanged()
+                .collectLatest { busy ->
+                    if (!busy) {
+                        releaseWakeLock()
+                        return@collectLatest
+                    }
+                    while (true) {
+                        acquireWakeLock(WAKE_LOCK_TIMEOUT_MS)
+                        delay(WAKE_LOCK_RENEW_MS)
+                    }
+                }
         }
 
         lifecycleScope.launch {
@@ -151,16 +203,25 @@ class BtRemoteHidService : LifecycleService() {
             // onCreate bailed out (no permission) - don't ask to be restarted.
             return START_NOT_STICKY
         }
+        // Notification action buttons.
+        when (intent?.action) {
+            ACTION_PAUSE_SEND -> RemoteSession.pauseSend()
+            ACTION_RESUME_SEND -> RemoteSession.resumeSend()
+            ACTION_STOP_SEND -> RemoteSession.cancelSend()
+            ACTION_STOP_JIGGLER -> RemoteSession.setJigglerEnabled(false)
+        }
         // The app may call startForegroundService() again while this service
         // is already running (e.g. after a permission grant). Each such call
         // requires startForeground() again, or Android crashes the app.
-        startForegroundWithNotification(hidManager.connectionState.value)
+        startForegroundWithNotification(currentNotificationModel())
         return START_STICKY
     }
 
     override fun onDestroy() {
         Log.d(TAG, "onDestroy")
         if (::hidManager.isInitialized) {
+            RemoteSession.detach()
+            releaseWakeLock()
             hidManager.releaseAllKeys()
             hidManager.stop()
             HidBridge.detach()
@@ -176,8 +237,22 @@ class BtRemoteHidService : LifecycleService() {
             "device"
         }
 
-    private fun startForegroundWithNotification(state: ConnectionState) {
-        val notification = buildNotification(state)
+    private data class NotificationModel(
+        val state: ConnectionState,
+        val jiggler: Boolean,
+        val progress: RemoteSession.SendProgress?,
+        val paused: Boolean
+    )
+
+    private fun currentNotificationModel() = NotificationModel(
+        hidManager.connectionState.value,
+        RemoteSession.jigglerEnabled.value,
+        RemoteSession.progress.value,
+        RemoteSession.isPaused.value
+    )
+
+    private fun startForegroundWithNotification(model: NotificationModel) {
+        val notification = buildNotification(model)
         ServiceCompat.startForeground(
             this,
             NOTIFICATION_ID,
@@ -186,13 +261,22 @@ class BtRemoteHidService : LifecycleService() {
         )
     }
 
-    private fun updateNotification(state: ConnectionState) {
-        val notification = buildNotification(state)
+    private fun updateNotification(model: NotificationModel) {
+        val notification = buildNotification(model)
         val manager = ContextCompat.getSystemService(this, android.app.NotificationManager::class.java)
         manager?.notify(NOTIFICATION_ID, notification)
     }
 
-    private fun buildNotification(state: ConnectionState): Notification {
+    private fun serviceAction(action: String, requestCode: Int): PendingIntent =
+        PendingIntent.getService(
+            this,
+            requestCode,
+            Intent(this, BtRemoteHidService::class.java).setAction(action),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+
+    private fun buildNotification(model: NotificationModel): Notification {
+        val state = model.state
         val title = when (state) {
             is ConnectionState.Connected -> getString(R.string.notif_title_connected, deviceName(state.device))
             is ConnectionState.Connecting -> getString(R.string.notif_title_connecting)
@@ -207,22 +291,72 @@ class BtRemoteHidService : LifecycleService() {
             PendingIntent.FLAG_IMMUTABLE
         )
 
-        return NotificationCompat.Builder(this, BtRemoteApp.NOTIFICATION_CHANNEL_ID)
+        val builder = NotificationCompat.Builder(this, BtRemoteApp.NOTIFICATION_CHANNEL_ID)
             .setContentTitle(title)
-            // The launcher icon's foreground layer (see mipmap-anydpi-v26/ic_launcher.xml)
-            // is already a white glyph on a transparent background - exactly the shape
-            // Android wants for a status-bar icon, which renders only its alpha channel
-            // as a solid white silhouette regardless of source color.
+            // The launcher icon's foreground layer is a white glyph on a
+            // transparent background - the shape a status-bar icon needs.
             .setSmallIcon(R.mipmap.ic_launcher_foreground)
             .setContentIntent(openAppIntent)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
-            .build()
+
+        val progress = model.progress
+        val lines = mutableListOf<String>()
+        if (progress != null) {
+            lines += getString(
+                if (model.paused) R.string.notif_send_paused else R.string.notif_send_progress,
+                progress.typed, progress.total
+            )
+            builder.setProgress(progress.total.coerceAtLeast(1), progress.typed, false)
+            if (model.paused) {
+                builder.addAction(0, getString(R.string.notif_action_resume), serviceAction(ACTION_RESUME_SEND, 2))
+            } else {
+                builder.addAction(0, getString(R.string.notif_action_pause), serviceAction(ACTION_PAUSE_SEND, 1))
+            }
+            builder.addAction(0, getString(R.string.notif_action_stop_send), serviceAction(ACTION_STOP_SEND, 3))
+        }
+        if (model.jiggler) {
+            lines += getString(R.string.notif_jiggler_on)
+            builder.addAction(0, getString(R.string.notif_action_stop_jiggler), serviceAction(ACTION_STOP_JIGGLER, 4))
+        }
+        if (lines.isNotEmpty()) builder.setContentText(lines.joinToString(" · "))
+
+        return builder.build()
+    }
+
+    @SuppressLint("WakelockTimeout")
+    private fun acquireWakeLock(timeoutMs: Long) {
+        val lock = wakeLock ?: ContextCompat.getSystemService(this, PowerManager::class.java)
+            ?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, WAKE_LOCK_TAG)
+            ?.also { it.setReferenceCounted(false); wakeLock = it }
+        lock?.acquire(timeoutMs)
+        Log.d(TAG, "wakelock acquired for ${timeoutMs}ms")
+    }
+
+    private fun releaseWakeLock() {
+        wakeLock?.let {
+            if (it.isHeld) {
+                it.release()
+                Log.d(TAG, "wakelock released")
+            }
+        }
     }
 
     companion object {
         private const val TAG = "BtRemoteHidService"
         private const val NOTIFICATION_ID = 1001
+        private const val NOTIFICATION_MIN_INTERVAL_MS = 400L
+
+        private const val WAKE_LOCK_TAG = "BtPcRemote:work"
+        // Held in 10-minute slices renewed every 9 minutes while work runs, so
+        // a bug can never leave the CPU pinned awake for more than 10 minutes.
+        private const val WAKE_LOCK_TIMEOUT_MS = 10 * 60 * 1000L
+        private const val WAKE_LOCK_RENEW_MS = 9 * 60 * 1000L
+
+        private const val ACTION_PAUSE_SEND = "com.btpcremote.action.PAUSE_SEND"
+        private const val ACTION_RESUME_SEND = "com.btpcremote.action.RESUME_SEND"
+        private const val ACTION_STOP_SEND = "com.btpcremote.action.STOP_SEND"
+        private const val ACTION_STOP_JIGGLER = "com.btpcremote.action.STOP_JIGGLER"
 
         fun start(context: Context) {
             Log.d(TAG, "start() requested")

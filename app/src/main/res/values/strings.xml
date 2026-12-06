@@ -6,6 +6,13 @@
     <string name="notif_title_connected">Connected to %1$s</string>
     <string name="notif_title_disconnected">Not connected</string>
     <string name="notif_title_connecting">Connecting…</string>
+    <string name="notif_send_progress">Sending text… %1$d / %2$d</string>
+    <string name="notif_send_paused">Paused at %1$d / %2$d</string>
+    <string name="notif_jiggler_on">Jiggler on</string>
+    <string name="notif_action_pause">Pause</string>
+    <string name="notif_action_resume">Resume</string>
+    <string name="notif_action_stop_send">Stop sending</string>
+    <string name="notif_action_stop_jiggler">Stop jiggler</string>
 
     <string name="tab_touchpad">Touchpad</string>
     <string name="tab_keyboard">Keyboard</string>

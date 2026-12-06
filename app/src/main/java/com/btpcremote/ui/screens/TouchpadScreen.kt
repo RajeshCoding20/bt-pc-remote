@@ -30,7 +30,7 @@ import androidx.compose.ui.unit.dp
 import com.btpcremote.hid.HidBridge
 import com.btpcremote.ui.components.SwitchListItem
 import com.btpcremote.hid.MouseButtons
-import kotlin.math.roundToInt
+import com.btpcremote.ui.touch.MotionAccumulator
 
 /**
  * Cursor pad: drag to move, tap for left-click, long-press context for right-click.
@@ -71,11 +71,13 @@ fun TouchpadScreen(
                     .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(16.dp))
                     .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(16.dp))
                     .pointerInput(mouseSpeed) {
-                        detectDragGestures { change, dragAmount ->
+                        // Carries sub-pixel remainders between events - see MotionAccumulator.
+                        val motion = MotionAccumulator()
+                        detectDragGestures(onDragStart = { motion.reset() }) { change, dragAmount ->
                             change.consume()
-                            val dx = (dragAmount.x * mouseSpeed).roundToInt().coerceIn(-127, 127)
-                            val dy = (dragAmount.y * mouseSpeed).roundToInt().coerceIn(-127, 127)
-                            HidBridge.sendMouseReport(0, dx.toByte(), dy.toByte(), 0)
+                            motion.add(dragAmount.x * mouseSpeed, dragAmount.y * mouseSpeed) { dx, dy ->
+                                HidBridge.sendMouseReport(0, dx.toByte(), dy.toByte(), 0)
+                            }
                         }
                     }
                     .pointerInput(Unit) {
@@ -140,14 +142,18 @@ private fun ScrollStrip(scrollSpeed: Float) {
             .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(12.dp))
             .pointerInput(scrollSpeed) {
-                detectVerticalDragGestures { change, dragAmount ->
+                // Without carrying the remainder, any drag slower than
+                // WHEEL_DRAG_DIVISOR px per event never scrolled at all.
+                val wheelMotion = MotionAccumulator()
+                detectVerticalDragGestures(onDragStart = { wheelMotion.reset() }) { change, dragAmount ->
                     change.consume()
                     // Dragging up feels like "push the page content up" i.e.
                     // scroll down (content moves up, same as a real trackpad's
                     // natural-scrolling convention) - matches the two-finger
                     // scroll gesture most people already know.
-                    val wheel = (-dragAmount * scrollSpeed / WHEEL_DRAG_DIVISOR).roundToInt().coerceIn(-127, 127)
-                    if (wheel != 0) HidBridge.sendMouseReport(0, 0, 0, wheel.toByte())
+                    wheelMotion.addWheel(-dragAmount * scrollSpeed / WHEEL_DRAG_DIVISOR) { wheel ->
+                        HidBridge.sendMouseReport(0, 0, 0, wheel.toByte())
+                    }
                 }
             },
         verticalArrangement = Arrangement.Center,

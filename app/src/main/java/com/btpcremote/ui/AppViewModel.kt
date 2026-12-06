@@ -20,13 +20,11 @@ import com.btpcremote.data.NavigationStyle
 import com.btpcremote.data.SettingsRepository
 import com.btpcremote.hid.ConnectionState
 import com.btpcremote.hid.HidBridge
+import com.btpcremote.session.RemoteSession
 import com.btpcremote.hid.HidKeyCodes
-import com.btpcremote.hid.KeyCharMap
 import com.btpcremote.hid.KeyStroke
 import com.btpcremote.hid.TextConversionResult
-import com.btpcremote.hid.isUsable
 import com.btpcremote.service.BtRemoteHidService
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -47,53 +45,16 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     val settings: StateFlow<AppSettings> = settingsRepository.settings
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppSettings())
 
-    private val _lastSendResult = MutableStateFlow<TextConversionResult?>(null)
-    val lastSendResult: StateFlow<TextConversionResult?> = _lastSendResult.asStateFlow()
-
-    private val _isSending = MutableStateFlow(false)
-    val isSending: StateFlow<Boolean> = _isSending.asStateFlow()
-
-    /**
-     * True while an in-progress [sendTextToLaptop] is paused: the typing loop
-     * is suspended between characters (never mid-keystroke - [HidBridge.typeKeystroke]
-     * always presses and releases together, so there is no "stuck key" risk),
-     * waiting to be resumed from the exact next character. Distinct from
-     * [cancelSendText]/Stop, which ends the send entirely.
-     */
-    private val _isPaused = MutableStateFlow(false)
-    val isPaused: StateFlow<Boolean> = _isPaused.asStateFlow()
-
-    // Non-null only once a send has run to completion (not cancelled) - see
-    // sendTextToLaptop. Send Text shows this as a "Sent N characters" line so
-    // finishing a send has some positive confirmation, not just the button
-    // going back to its idle label.
-    private val _lastSentCharCount = MutableStateFlow<Int?>(null)
-    val lastSentCharCount: StateFlow<Int?> = _lastSentCharCount.asStateFlow()
-
-    /** Non-null when the last send could not start, or stopped because the link dropped. */
-    private val _sendFailure = MutableStateFlow<String?>(null)
-    val sendFailure: StateFlow<String?> = _sendFailure.asStateFlow()
-
-    /**
-     * Auto-clear progress: completed real sends since the box was last
-     * cleared (auto or manual reset of the count). This deliberately lives
-     * here and not as `remember`ed state inside
-     * [com.btpcremote.ui.screens.SendTextScreen] - that composable
-     * is destroyed and recreated by [androidx.navigation.NavHost] every time
-     * the user leaves the Send Text tab (e.g. to change the interval in
-     * Settings) and comes back, which used to reset a locally-remembered
-     * counter to 0 *and* replay the still-non-null [lastSentCharCount] from
-     * the ViewModel into a freshly-mounted `LaunchedEffect(lastSentCharCount)`
-     * as if a brand new send had just completed - counting one phantom send
-     * per remount and clearing the box after fewer real sends than the
-     * configured interval. Root-caused via logcat: confirmed
-     * `sendsSinceClear(before)=0` firing again with no matching
-     * `sendTextToLaptop: send starting` in between. Counting here instead
-     * means a screen remount can't touch it at all - only a completed send
-     * (below) or an explicit reset can.
-     */
-    private val _sendsSinceClear = MutableStateFlow(0)
-    val sendsSinceClear: StateFlow<Int> = _sendsSinceClear.asStateFlow()
+    // Send Text and Jiggler state now lives in RemoteSession, which runs in
+    // the foreground service - see its kdoc. These are pass-throughs so the
+    // screens don't change.
+    val lastSendResult: StateFlow<TextConversionResult?> = RemoteSession.lastSendResult
+    val isSending: StateFlow<Boolean> = RemoteSession.isSending
+    val isPaused: StateFlow<Boolean> = RemoteSession.isPaused
+    val lastSentCharCount: StateFlow<Int?> = RemoteSession.lastSentCharCount
+    val sendFailure: StateFlow<String?> = RemoteSession.sendFailure
+    val sendsSinceClear: StateFlow<Int> = RemoteSession.sendsSinceClear
+    val jigglerEnabled: StateFlow<Boolean> = RemoteSession.jigglerEnabled
 
     /**
      * Send Text's draft and typing-speed controls. These live here (Compose
@@ -108,15 +69,16 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     var sendTextCustomSpeedEnabled by mutableStateOf(false)
     var sendTextCharsPerSecond by mutableFloatStateOf(10f)
 
-    /** The in-flight [sendTextToLaptop] coroutine, if any - lets [cancelSendText] stop it mid-send. */
-    private var sendJob: Job? = null
-
     /** Bonded (OS-paired) devices, refreshed on demand since pairing can change outside the app. */
     private val _bondedDevices = MutableStateFlow<List<BluetoothDevice>>(emptyList())
     val bondedDevices: StateFlow<List<BluetoothDevice>> = _bondedDevices.asStateFlow()
 
     init {
         refreshBondedDevices()
+        // Auto-clear decides in the service; the draft lives here.
+        viewModelScope.launch {
+            RemoteSession.clearDraftRequests.collect { sendTextDraft = "" }
+        }
         // One-time: installs the default shortcut set the very first time the
         // app runs, then never again (see its kdoc for why "list is empty"
         // alone isn't the right guard).
@@ -237,7 +199,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         // Restart progress from a clean slate whenever the feature is
         // toggled - otherwise turning it off, sending a few times, then back
         // on would carry over a stale count the user never saw accumulate.
-        _sendsSinceClear.value = 0
+        RemoteSession.resetSendsSinceClear()
     }
 
     fun setAutoClearSendInterval(interval: Int) {
@@ -280,36 +242,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { settingsRepository.setAutoScrollAmount(value) }
     }
 
-    // Runtime-only (not persisted) - deliberately resets to off on every fresh
-    // process, same as isSending/mouseOverlayEnabled elsewhere: this is a "keep
-    // the PC awake right now" session action, not a durable preference. The
-    // interval it jiggles on IS persisted (jigglerIntervalSeconds, above),
-    // since that's a genuine setting.
-    private val _jigglerEnabled = MutableStateFlow(false)
-    val jigglerEnabled: StateFlow<Boolean> = _jigglerEnabled.asStateFlow()
-    private var jigglerJob: Job? = null
-
-    /**
-     * Nudges the mouse a couple of pixels and immediately back - enough
-     * movement for Windows to treat as activity and reset its idle/sleep
-     * timer, without leaving the cursor anywhere different than where it
-     * started. Re-reads [AppSettings.jigglerIntervalSeconds] on every cycle,
-     * so changing it in Settings while the Jiggler is already running takes
-     * effect on the next nudge, not just the next time it's turned on.
-     */
-    fun setJigglerEnabled(enabled: Boolean) {
-        _jigglerEnabled.value = enabled
-        jigglerJob?.cancel()
-        if (!enabled) return
-        jigglerJob = viewModelScope.launch {
-            while (true) {
-                delay(settings.value.jigglerIntervalSeconds.coerceAtLeast(1) * 1000L)
-                HidBridge.sendMouseReport(0, JIGGLE_DISTANCE, 0, 0)
-                delay(JIGGLE_STEP_GAP_MS)
-                HidBridge.sendMouseReport(0, (-JIGGLE_DISTANCE.toInt()).toByte(), 0, 0)
-            }
-        }
-    }
+    /** Runtime-only "keep the PC awake now" action; runs in the service via [RemoteSession]. */
+    fun setJigglerEnabled(enabled: Boolean) = RemoteSession.setJigglerEnabled(enabled)
 
     /** Re-reads the OS's bonded-device list. Bluetooth Settings pairing happens outside this app. */
     @SuppressLint("MissingPermission")
@@ -339,208 +273,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { settingsRepository.setLastConnectedDevice(device.address, name) }
     }
 
-    /**
-     * Converts [text] to HID keystrokes and types it on the connected PC, one
-     * key at a time. [charsPerSecond], if given, paces real characters at an
-     * even rate instead of the default fixed gap - null (the default) keeps
-     * existing behavior unchanged.
-     *
-     * Iterates the original [text] characters (not the flat [KeyCharMap.convert]
-     * keystroke list) because two editor auto-behaviors need to see the actual
-     * character, not just its keystroke, to be corrected for:
-     *
-     * - Auto-indent: a code editor re-indents a new line to match the previous
-     *   one right after Enter. The text already carries each line's correct
-     *   leading whitespace as literal characters, so that would double up on
-     *   top of the editor's own - [CLEAR_AUTO_INDENT] (Home, Shift+End,
-     *   Delete) wipes whatever the editor just inserted first.
-     * - Auto-close brackets: typing `{`, `(`, or `[` makes editors like VS
-     *   Code auto-insert the matching closer immediately after the cursor.
-     *   Since the source text later types its own real closer, that phantom
-     *   one is never consumed and drifts out of position as a stray extra
-     *   character - sending Delete right after the opener removes it before
-     *   it can do that, so the real closer typed later lands cleanly instead
-     *   of duplicating it. (Deliberately scoped to brackets, not quotes:
-     *   quote characters are used as both opener and closer, and telling
-     *   which is which without actually parsing the text risks misfiring on
-     *   things like an apostrophe inside a string.)
-     *
-     * Three more behaviors, each off/OFF by default so existing sends are
-     * unchanged unless the user opts in via Settings:
-     * - [EraseMode]: fires once, before the loop below starts, not per
-     *   character - see its kdoc for what each mode does.
-     * - Pause-on-space ([AppSettings.pauseOnSpaceEnabled]/[AppSettings.pauseOnSpaceSeconds]):
-     *   an extra delay added on top of the normal per-character gap, only
-     *   after a literal space is typed.
-     * - Auto-scroll-while-sending ([AppSettings.autoScrollWhileSendingEnabled]/
-     *   [AppSettings.autoScrollFrequency]/[AppSettings.autoScrollAmount]): a
-     *   scroll-down mouse report interleaved every N typed characters, so a
-     *   long paste keeps the PC's view roughly caught up to the typing
-     *   position instead of typing off the bottom of a fixed viewport.
-     */
-    fun sendTextToLaptop(text: String, charsPerSecond: Int? = null) {
-        if (text.isEmpty()) return
-        val result = KeyCharMap.convert(text)
-        _lastSendResult.value = result
-        val charGapMs = charsPerSecond?.let { (1000L / it.coerceAtLeast(1)).coerceAtLeast(1L) } ?: KEY_SEND_GAP_MS
-        val currentSettingsAtSendStart = settings.value
-        sendJob?.cancel()
-        _lastSentCharCount.value = null
-        _sendFailure.value = null
-        _isPaused.value = false
-        // Reports to a dead link are silently dropped by BluetoothHidManager,
-        // so the send must check the link itself rather than "finish" and
-        // claim success. Checked before starting and before every character.
-        if (!connectionState.value.isUsable()) {
-            _sendFailure.value = "Not connected to a PC - nothing was sent."
-            return
-        }
-        sendJob = viewModelScope.launch {
-            _isSending.value = true
-            var typedCount = 0
-            try {
-                when (currentSettingsAtSendStart.eraseMode) {
-                    EraseMode.ERASE_TO_END -> {
-                        // Shift+Ctrl+End selects from the cursor to the end of
-                        // the line/document, then Delete removes the selection -
-                        // one combo, fired once, not per character.
-                        HidBridge.pressKeyCombo(
-                            (HidKeyCodes.MOD_LEFT_SHIFT.toInt() or HidKeyCodes.MOD_LEFT_CTRL.toInt()).toByte(),
-                            HidKeyCodes.KEY_END
-                        )
-                        delay(KEY_SEND_GAP_MS)
-                        HidBridge.typeKeystroke(KeyStroke(HidKeyCodes.KEY_DELETE, shift = false))
-                        delay(KEY_SEND_GAP_MS)
-                    }
-                    EraseMode.INSERT_OVERWRITE -> {
-                        // Real Insert keystroke, once - the PC's own overwrite
-                        // mode then replaces characters natively as each one
-                        // types below; this app never simulates it.
-                        HidBridge.typeKeystroke(KeyStroke(HidKeyCodes.KEY_INSERT, shift = false))
-                        delay(KEY_SEND_GAP_MS)
-                    }
-                    EraseMode.OFF -> Unit
-                }
-                var charsSinceAutoScroll = 0
-                for (c in text) {
-                    // Pause point: parks here between characters (never mid-
-                    // keystroke) until resumeSendText() flips the flag back off.
-                    // A plain poll loop, not a signal/Deferred, because this is
-                    // simple, cooperative-cancellation-friendly (Stop during a
-                    // pause still cancels cleanly via the surrounding job), and
-                    // a 100ms poll is more than responsive enough for a button
-                    // the user just tapped by hand.
-                    while (_isPaused.value) {
-                        delay(PAUSE_POLL_INTERVAL_MS)
-                    }
-                    val baseStroke = KeyCharMap.keystrokeFor(c) ?: continue
-                    // Plain Enter submits most chat boxes; Shift+Enter adds a
-                    // line break there instead (opt-in, see AppSettings).
-                    val stroke = if (c == '\n' && currentSettingsAtSendStart.newlineAsShiftEnter) {
-                        baseStroke.copy(shift = true)
-                    } else {
-                        baseStroke
-                    }
-                    if (!connectionState.value.isUsable()) {
-                        _sendFailure.value = "Connection lost - stopped after $typedCount of " +
-                            "${result.keystrokes.size} characters. The rest was NOT sent."
-                        return@launch
-                    }
-                    HidBridge.typeKeystroke(stroke)
-                    typedCount++
-                    delay(charGapMs)
-                    // Opt-in only: these Deletes are right in code editors that
-                    // auto-indent / auto-close brackets, but anywhere else (or
-                    // when inserting mid-document) they erase real text.
-                    if (currentSettingsAtSendStart.codeEditorMode) when (c) {
-                        '\n' -> for (clearStroke in CLEAR_AUTO_INDENT) {
-                            HidBridge.typeKeystroke(clearStroke)
-                            delay(KEY_SEND_GAP_MS)
-                        }
-                        in AUTO_CLOSE_BRACKET_CHARS -> {
-                            HidBridge.typeKeystroke(KeyStroke(HidKeyCodes.KEY_DELETE, shift = false))
-                            delay(KEY_SEND_GAP_MS)
-                        }
-                    }
-                    if (c == ' ' && currentSettingsAtSendStart.pauseOnSpaceEnabled) {
-                        delay(currentSettingsAtSendStart.pauseOnSpaceSeconds.coerceAtLeast(1) * 1000L)
-                    }
-                    if (currentSettingsAtSendStart.autoScrollWhileSendingEnabled) {
-                        charsSinceAutoScroll++
-                        if (charsSinceAutoScroll >= currentSettingsAtSendStart.autoScrollFrequency.coerceAtLeast(1)) {
-                            charsSinceAutoScroll = 0
-                            // Matches every other mouse report in this codebase
-                            // (Left/Right Click, the Jiggler nudge): a non-zero
-                            // report is always followed by an all-zero one, and
-                            // both get a KEY_SEND_GAP_MS pacing delay - unlike
-                            // the very first version of this feature, which sent
-                            // one bare wheel report with zero delay before the
-                            // next character's keyboard report. That let a mouse
-                            // write land unpaced, back-to-back with a keyboard
-                            // write, on the same interrupt channel to the same
-                            // device - the likely cause of a keyboard release
-                            // report arriving late/out of order and leaving a
-                            // key or modifier looking "stuck" to the receiving
-                            // app (reported as VS Code freezing).
-                            HidBridge.sendMouseReport(
-                                0, 0, 0,
-                                currentSettingsAtSendStart.autoScrollAmount.coerceAtLeast(1).toByte()
-                            )
-                            delay(KEY_SEND_GAP_MS)
-                            HidBridge.sendMouseReport(0, 0, 0, 0)
-                            delay(KEY_SEND_GAP_MS)
-                        }
-                    }
-                }
-                // Only reached if the loop above ran to completion - a Stop
-                // mid-send throws out of the loop via cooperative cancellation
-                // and skips straight to finally, so this correctly stays null
-                // (no "Sent" confirmation) on a cancelled send.
-                _lastSentCharCount.value = result.keystrokes.size
-                // Auto-clear counting lives here, not in SendTextScreen - see
-                // _sendsSinceClear's kdoc for why. Only a send that actually
-                // finished (this line) advances it; a cancelled send never
-                // reaches here, same as the "Sent N characters" confirmation.
-                val currentSettings = settings.value
-                if (currentSettings.autoClearAfterSend) {
-                    val updated = _sendsSinceClear.value + 1
-                    if (updated >= currentSettings.autoClearSendInterval.coerceAtLeast(1)) {
-                        _sendsSinceClear.value = 0
-                        sendTextDraft = ""
-                    } else {
-                        _sendsSinceClear.value = updated
-                    }
-                }
-            } finally {
-                // Also runs on cancellation (cooperative cancellation still
-                // unwinds through finally), so a Stop mid-send can't leave the
-                // UI stuck on "Sending..." or a key held down.
-                _isSending.value = false
-                HidBridge.releaseAllKeys()
-            }
-        }
-    }
+    /** Types [text] on the PC. Runs in the service via [RemoteSession], so it survives the UI going away. */
+    fun sendTextToLaptop(text: String, charsPerSecond: Int? = null) = RemoteSession.sendText(text, charsPerSecond)
 
-    /** Stops an in-progress [sendTextToLaptop] immediately - the rest of the text is never sent. */
-    fun cancelSendText() {
-        sendJob?.cancel()
-        _isPaused.value = false
-    }
+    fun cancelSendText() = RemoteSession.cancelSend()
 
-    /**
-     * Freezes an in-progress send between characters - distinct from
-     * [cancelSendText]: the job keeps running, just parked, so
-     * [resumeSendText] continues from the exact next character rather than
-     * starting over. No-op if nothing is currently sending.
-     */
-    fun pauseSendText() {
-        if (_isSending.value) _isPaused.value = true
-    }
+    fun pauseSendText() = RemoteSession.pauseSend()
 
-    /** Continues a send previously frozen by [pauseSendText] from where it left off. */
-    fun resumeSendText() {
-        _isPaused.value = false
-    }
+    fun resumeSendText() = RemoteSession.resumeSend()
 
     /**
      * Shutdown and Restart used to send [com.btpcremote.hid.SystemControlCodes.POWER_DOWN]
@@ -582,40 +322,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     companion object {
-        // Default gap between real characters when no custom typing speed is
-        // requested, and always the gap used for the internal correction
-        // keystrokes below regardless of typing speed - those aren't
-        // user-visible "typed characters" so they stay fast and fixed.
-        private const val KEY_SEND_GAP_MS = 12L
-        private const val PAUSE_POLL_INTERVAL_MS = 100L
         private const val REMOTE_TOGGLE_RESTART_GUARD_MS = 1200L
-
-        // Home, then Shift+End to select to end of line (whatever the editor
-        // auto-indented), then Delete to clear it - run after every Enter, see
-        // sendTextToLaptop.
-        private val CLEAR_AUTO_INDENT = listOf(
-            KeyStroke(HidKeyCodes.KEY_HOME, shift = false),
-            KeyStroke(HidKeyCodes.KEY_END, shift = true),
-            KeyStroke(HidKeyCodes.KEY_DELETE, shift = false)
-        )
-
-        // Unambiguous bracket openers only - see sendTextToLaptop's kdoc for
-        // why quotes are deliberately excluded.
-        private val AUTO_CLOSE_BRACKET_CHARS = setOf('{', '(', '[')
 
         // Gap between each step of the Win+X power-user-menu sequence (see
         // sendPowerUserMenuAction) - long enough for the flyout menu's own
         // open animation to finish before the next keystroke targets it.
         private const val POWER_MENU_STEP_DELAY_MS = 400L
-
-        // How far the Jiggler nudges the cursor each cycle, and how long it
-        // pauses between the "there" and "back" halves of that nudge. 4px
-        // (the original value) was too small to actually notice on screen -
-        // bumped to a visibly-obvious jump while still snapping straight back
-        // to the same spot, so it doesn't drift the cursor or disrupt normal
-        // use in between nudges.
-        private const val JIGGLE_DISTANCE: Byte = 20
-        private const val JIGGLE_STEP_GAP_MS = 80L
 
         private const val TAG = "AppViewModel"
     }
