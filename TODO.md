@@ -1,0 +1,211 @@
+# TODO: UX overhaul plan
+
+Agreed 2026-12-07 after a full feature/UX review of every screen on the
+test phone (Samsung S24 Ultra, Android 16, connected to a Windows PC).
+Work through the rounds in order. Before each round: read the relevant
+code, plan, then implement. Test on the phone with logcat evidence and
+report results before committing.
+
+---
+
+## Round order
+
+1. **First-run and connection overhaul.** Also covers onboarding,
+   permission and notification hints, the battery-optimization prompt, the
+   "phone not supported" message and the Android 9–11 permission check.
+2. **PC keyboard layout** setting for Send Text and Keyboard.
+3. **Rename "Keep mouse active"** to "Show mini touchpad", keep it only on
+   the tabs where it makes sense, and move the Jiggler to System.
+4. **Touchpad gestures:** two-finger scroll, two-finger tap for right-click,
+   tap-and-drag.
+5. **Per-tab polish:**
+   - Keyboard: modifier and F-key row.
+   - Present: big Prev/Next, Start slideshow, black/white screen.
+   - Media: big Volume buttons.
+6. **Fewer tabs:**
+   - Merge Media, Present and System into one Controls tab.
+   - Move Settings to a gear icon.
+   - Remove duplicated copy/paste/undo buttons.
+   - Seed Shortcuts with useful defaults.
+7. **Accessibility round.**
+8. **Release prep.**
+
+Rounds 3–6 are the remaining review items. Rounds 1, 2, 7 and 8 were set
+explicitly; 3–6 keep the review's suggested order.
+
+---
+
+## Round 1: First-run and connection overhaul
+
+- **Empty state.** When nothing is paired or connected, the app shows a
+  "Connect to a computer" screen instead of a bare touchpad reading
+  "Waiting for PC".
+- **Onboarding.** About three short screens before the connection wizard:
+  - what the app does ("your phone becomes a Bluetooth keyboard and mouse;
+    nothing to install on the PC");
+  - which permissions it needs and why;
+  - then hand off to pairing.
+- **Devices screen**, separate from Settings, opened from the status chip:
+  - Paired PCs, with Connect, **Disconnect** and **Forget**.
+  - "Pair new PC".
+  - Filter the list to computers (by Bluetooth device class). Headphones
+    and speakers currently show up with a Connect button that can never
+    work. Put everything else behind "Show all devices".
+- **Tappable status chip:**
+  - "Waiting for PC" opens Devices.
+  - "Bluetooth is turned off" offers to turn Bluetooth on.
+- **Pairing wizard:**
+  - Make the phone discoverable, with a 2-minute countdown.
+  - Show what the Windows "Add a device" dialog looks like.
+  - Stress that the PC lists the phone's own Bluetooth name, not
+    "BT PC Remote".
+  - Remind the user to confirm the PIN on both screens.
+  - Detect success and move on automatically.
+- **"Remote enabled"** moves to an Advanced section, with a plainer label.
+- **"Phone not supported" message.** Some phones have no Bluetooth HID
+  Device profile, so `getProfileProxy` fails. Say plainly: "This phone
+  doesn't support acting as a Bluetooth keyboard."
+- **Permission and notification hints:**
+  - Android 13+: if notifications are denied, show a one-line hint. Without
+    them the user loses the status and the Pause/Stop controls.
+  - Android 9–11 (API 28–30): review the permission code paths
+    (location + BLUETOOTH/BLUETOOTH_ADMIN rather than BLUETOOTH_CONNECT).
+    These have never been tested; so far only Android 16 has.
+- **Battery-optimization prompt.** An optional prompt to exempt the app,
+  with a vendor guide link. Samsung, Xiaomi and OnePlus kill foreground
+  services, which leads to "disconnects overnight" reviews.
+- **Help entry for the Samsung stuck-service error (bug 5).** Explain why
+  "restart your phone" is the fix.
+- **Backup restore.** `allowBackup="true"` restores the last-connected
+  device onto a new phone where it isn't paired. The first auto-connect
+  must fail gracefully.
+
+## Round 2: PC keyboard layout
+
+- Add a setting for the PC's keyboard layout (US, UK, DE, FR, …). Send Text
+  and Keyboard currently assume US, so @ " # £ and similar come out wrong
+  on other layouts. That silently corrupts what Send Text types.
+
+## Round 3: "Keep mouse active" and the Jiggler
+
+- **"Keep mouse active"** sounds like the Jiggler but actually opens a mini
+  touchpad. Rename it to "Show mini touchpad", or replace it with a
+  floating mouse button. Show it only on Keyboard and Send Text. It's
+  currently on every tab, including Touchpad, Media and System.
+- **Jiggler.** Move it from the top of Touchpad to System (or Controls),
+  together with the "Jiggler interval" setting, which currently sits under
+  Settings → Touchpad & mouse.
+
+## Round 4: Touchpad gestures
+
+- Two-finger scroll on the pad.
+- Two-finger tap for right-click.
+- Tap-and-drag to drag or select. Currently there is no way to drag with
+  the mouse.
+- Optional: middle-click and horizontal scroll.
+- Center the hint text on the pad, or fade it out after first use.
+
+## Round 5: Per-tab polish
+
+- **Keyboard:**
+  - Sticky Ctrl/Alt/Win/Shift modifier row.
+  - F1–F12.
+  - Win key on its own.
+  - A placeholder for "Live keyboard" that explains keys go straight to
+    the PC.
+  - Undo/Redo keys look disabled (grey); restyle them.
+- **Send Text:**
+  - Remove the editing-icon row. It is ambiguous: the same icons send keys
+    to the PC on other tabs. Keep Paste-from-clipboard and Clear.
+  - Replace the "Speed: default" switch with a speed chip and picker.
+  - Before sending, show a preview: character count, estimated time and how
+    many characters can't be typed.
+  - Optional "Send in 3 s" countdown, so the user can focus the PC window.
+  - Move the Send Text options from Settings into an options sheet on the
+    tab.
+- **Media:**
+  - Big Vol−/Vol+ with hold-to-repeat.
+  - Optionally, the phone's volume keys control the PC on this tab.
+  - Shrink or remove the disc art.
+  - Add Stop, seek ±10 s and fullscreen (F).
+- **Present:**
+  - Huge Prev/Next buttons, and the phone's volume keys as prev/next.
+  - Start slideshow (F5 / Shift+F5).
+  - Black screen (B) and white screen (W).
+  - Laser pointer (hold to show; Ctrl+L in PowerPoint).
+  - Elapsed timer.
+  - Keep the phone screen on while this tab is open.
+  - Remove Win+D, Alt+Tab and the unclear "Pause/Resume".
+  - Rename "Pointer surface" to "Move mouse pointer".
+- **System:**
+  - Shorten the warning paragraph to "Windows only" plus an ⓘ for details.
+  - Restart and Shutdown are both dangerous; give them the same style and
+    tell them apart by icon and text.
+  - Add Hibernate, Switch user, File Explorer (Win+E), Settings (Win+I),
+    Run (Win+R) and Show desktop.
+  - Don't fake brightness control.
+
+## Round 6: Fewer tabs, less duplication
+
+- The 8 tabs overflow; only about 3.5 labels are visible at first. Merge
+  Media, Present and System into one **Controls** tab, or use a bottom
+  navigation bar with 4–5 items.
+- Settings becomes a gear icon in the top bar.
+- Cut/Copy/Paste and Undo/Redo currently appear on Keyboard, Send Text,
+  Shortcuts and the quick-keys row. Pick one home for each.
+- **Shortcuts:**
+  - Replace the duplicate defaults (Copy, Paste, Cut, Undo, Select All)
+    with Task View (Win+Tab), Alt+F4, Ctrl+T, Ctrl+Shift+T, Win+Shift+S,
+    Win+. and virtual desktop left/right.
+  - Show shortcuts as a 2–3 column grid.
+  - Edit via long-press or a pencil icon, with an always-visible "+" button.
+  - Later: multi-step macros, drag to reorder, export/import, and Mac
+    presets (Cmd instead of Win).
+- **Other settings to add:**
+  - Keep screen on.
+  - Haptic feedback on key and button presses.
+  - Natural vs reversed scrolling.
+  - Theme override (light theme, or Material You dynamic colors; the app
+    is dark-only today).
+
+## Round 7: Accessibility
+
+- **Screen-reader labels.** There are 8 places with
+  `contentDescription = null` (AppScreen, Shortcuts, System, Settings,
+  Send Text, Media). Audit every icon-only control: the editing row, ⌫,
+  the arrow pad and the media buttons.
+- **TalkBack and the touchpad.** TalkBack makes the drag pad unusable by
+  design. At minimum, give the Left/Right Click buttons clear labels.
+  Optionally add an arrow-key "move pointer" mode.
+- **Color-only meaning.** Restart vs Shutdown differ only by red vs pink;
+  differ by icon and text instead. The status chip already has text, so it
+  is OK.
+- **Contrast.** Run Accessibility Scanner on the grey Undo/Redo keys and
+  the light-blue-on-light-blue buttons (target 4.5:1).
+- **Largest font size.** Every button at least 48 dp, labels wrap instead
+  of clipping. Fixes the deferred "Overwrite" mid-word break and the
+  "Right Click" truncation.
+
+## Round 8: Release prep
+
+- **Privacy policy.** Required for Bluetooth permissions. Add an About
+  screen with version and privacy policy link.
+- **Data Safety form:** "no data collected". Also a strength to state in
+  the listing.
+- **Splash screen.** Themed via core-splashscreen; none is defined today.
+- **Icon and name:**
+  - Check the icon at small sizes and as a themed (monochrome) icon on
+    Android 13+.
+  - Consider a more distinctive name plus a subtitle ("Bluetooth keyboard &
+    mouse"), since "BT PC Remote" is generic in Play search.
+- **In-app Help/FAQ:**
+  - PC doesn't see my phone.
+  - Connected but nothing types.
+  - Wrong characters.
+  - Samsung keyboard service stuck.
+- **Listing text.** State clearly that System controls are Windows-only;
+  the other tabs work on macOS and Linux.
+- **Android 15+ edge-to-edge.** Check landscape and the camera cutout.
+- **Verify** that Lock, Sign Out, Shutdown and Restart actually fire on the
+  PC. This is deferred from an earlier round and still untested.
+- **Crash visibility.** Use Play Console vitals; no crash-reporting SDK.
