@@ -6,8 +6,13 @@ import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.util.Log
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.btpcremote.BtPermissions
 import com.btpcremote.data.AppSettings
 import com.btpcremote.data.CustomShortcut
 import com.btpcremote.data.EraseMode
@@ -19,16 +24,15 @@ import com.btpcremote.hid.HidKeyCodes
 import com.btpcremote.hid.KeyCharMap
 import com.btpcremote.hid.KeyStroke
 import com.btpcremote.hid.TextConversionResult
+import com.btpcremote.hid.isUsable
 import com.btpcremote.service.BtRemoteHidService
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -49,12 +53,26 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val _isSending = MutableStateFlow(false)
     val isSending: StateFlow<Boolean> = _isSending.asStateFlow()
 
+    /**
+     * True while an in-progress [sendTextToLaptop] is paused: the typing loop
+     * is suspended between characters (never mid-keystroke - [HidBridge.typeKeystroke]
+     * always presses and releases together, so there is no "stuck key" risk),
+     * waiting to be resumed from the exact next character. Distinct from
+     * [cancelSendText]/Stop, which ends the send entirely.
+     */
+    private val _isPaused = MutableStateFlow(false)
+    val isPaused: StateFlow<Boolean> = _isPaused.asStateFlow()
+
     // Non-null only once a send has run to completion (not cancelled) - see
     // sendTextToLaptop. Send Text shows this as a "Sent N characters" line so
     // finishing a send has some positive confirmation, not just the button
     // going back to its idle label.
     private val _lastSentCharCount = MutableStateFlow<Int?>(null)
     val lastSentCharCount: StateFlow<Int?> = _lastSentCharCount.asStateFlow()
+
+    /** Non-null when the last send could not start, or stopped because the link dropped. */
+    private val _sendFailure = MutableStateFlow<String?>(null)
+    val sendFailure: StateFlow<String?> = _sendFailure.asStateFlow()
 
     /**
      * Auto-clear progress: completed real sends since the box was last
@@ -78,16 +96,17 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     val sendsSinceClear: StateFlow<Int> = _sendsSinceClear.asStateFlow()
 
     /**
-     * One-shot "clear your text field now" event for
-     * [com.btpcremote.ui.screens.SendTextScreen] to collect - a
-     * [SharedFlow], not a [StateFlow], on purpose: a StateFlow's replayed
-     * "current value" would hand a freshly-mounted collector the same stale
-     * signal a remount already saw, reintroducing the exact bug described on
-     * [_sendsSinceClear] above. Buffers one emission so a clear that fires
-     * while the screen happens to be between compositions still isn't lost.
+     * Send Text's draft and typing-speed controls. These live here (Compose
+     * snapshot state, so the text field binds to it synchronously) rather
+     * than in `remember` inside [com.btpcremote.ui.screens.SendTextScreen]:
+     * NavHost creates a brand-new Send Text screen on every tab switch, which
+     * used to wipe pasted text when the user hopped to Touchpad to click into
+     * the PC's field and came back. Also survives rotation. Auto-clear now
+     * clears [sendTextDraft] directly instead of signalling the screen.
      */
-    private val _clearBoxSignal = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
-    val clearBoxSignal: SharedFlow<Unit> = _clearBoxSignal.asSharedFlow()
+    var sendTextDraft by mutableStateOf("")
+    var sendTextCustomSpeedEnabled by mutableStateOf(false)
+    var sendTextCharsPerSecond by mutableFloatStateOf(10f)
 
     /** The in-flight [sendTextToLaptop] coroutine, if any - lets [cancelSendText] stop it mid-send. */
     private var sendJob: Job? = null
@@ -135,10 +154,58 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { settingsRepository.setRemoteEnabled(enabled) }
         val context = getApplication<Application>()
         if (enabled) {
-            BtRemoteHidService.start(context)
+            // Small safety buffer for a quick off-then-on toggle: stop() has to
+            // wait for the Bluetooth stack to confirm unregisterApp() before the
+            // HID slot is actually free (see BluetoothHidManager.pendingStop's
+            // kdoc) - starting again before that confirmation lands risks the
+            // new registerApp() racing the old one and never completing, which
+            // is the likely cause of "toggled off and on, now stuck disconnected
+            // until I reconnect manually." This delay doesn't block the UI (it's
+            // a separate launch), it just defers the actual restart briefly.
+            viewModelScope.launch {
+                delay(REMOTE_TOGGLE_RESTART_GUARD_MS)
+                startServiceIfPermitted()
+            }
         } else {
             BtRemoteHidService.stop(context)
         }
+    }
+
+    /**
+     * Whether the Bluetooth runtime permissions are granted. Re-checked on
+     * every resume and after every permission dialog (see
+     * [onPermissionsMaybeChanged]) since the user can change it in system
+     * Settings at any time. The UI shows a "grant permission" banner while
+     * this is false instead of silently sitting on "Service off".
+     */
+    private val _bluetoothPermissionGranted = MutableStateFlow(BtPermissions.hasBluetooth(application))
+    val bluetoothPermissionGranted: StateFlow<Boolean> = _bluetoothPermissionGranted.asStateFlow()
+
+    /**
+     * Call after a permission dialog closes and on every Activity resume.
+     * When permission is (now) granted: re-reads the paired-device list -
+     * it read as empty if it was first loaded before the grant - and starts
+     * the HID service if the user has the remote enabled.
+     */
+    fun onPermissionsMaybeChanged() {
+        val granted = BtPermissions.hasBluetooth(getApplication())
+        _bluetoothPermissionGranted.value = granted
+        if (!granted) return
+        refreshBondedDevices()
+        viewModelScope.launch {
+            if (settingsRepository.settings.first().remoteEnabled) startServiceIfPermitted()
+        }
+    }
+
+    /** The only path that starts the service - never without the Bluetooth permission. */
+    private fun startServiceIfPermitted() {
+        val context = getApplication<Application>()
+        if (!BtPermissions.hasBluetooth(context)) {
+            Log.w(TAG, "startServiceIfPermitted: Bluetooth permission missing - not starting service")
+            _bluetoothPermissionGranted.value = false
+            return
+        }
+        BtRemoteHidService.start(context)
     }
 
     fun setMouseSpeed(value: Float) {
@@ -199,6 +266,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setAutoScrollFrequency(value: Int) {
         viewModelScope.launch { settingsRepository.setAutoScrollFrequency(value) }
+    }
+
+    fun setCodeEditorMode(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setCodeEditorMode(enabled) }
+    }
+
+    fun setNewlineAsShiftEnter(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setNewlineAsShiftEnter(enabled) }
     }
 
     fun setAutoScrollAmount(value: Int) {
@@ -311,8 +386,18 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val currentSettingsAtSendStart = settings.value
         sendJob?.cancel()
         _lastSentCharCount.value = null
+        _sendFailure.value = null
+        _isPaused.value = false
+        // Reports to a dead link are silently dropped by BluetoothHidManager,
+        // so the send must check the link itself rather than "finish" and
+        // claim success. Checked before starting and before every character.
+        if (!connectionState.value.isUsable()) {
+            _sendFailure.value = "Not connected to a PC - nothing was sent."
+            return
+        }
         sendJob = viewModelScope.launch {
             _isSending.value = true
+            var typedCount = 0
             try {
                 when (currentSettingsAtSendStart.eraseMode) {
                     EraseMode.ERASE_TO_END -> {
@@ -338,10 +423,36 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 var charsSinceAutoScroll = 0
                 for (c in text) {
-                    val stroke = KeyCharMap.keystrokeFor(c) ?: continue
+                    // Pause point: parks here between characters (never mid-
+                    // keystroke) until resumeSendText() flips the flag back off.
+                    // A plain poll loop, not a signal/Deferred, because this is
+                    // simple, cooperative-cancellation-friendly (Stop during a
+                    // pause still cancels cleanly via the surrounding job), and
+                    // a 100ms poll is more than responsive enough for a button
+                    // the user just tapped by hand.
+                    while (_isPaused.value) {
+                        delay(PAUSE_POLL_INTERVAL_MS)
+                    }
+                    val baseStroke = KeyCharMap.keystrokeFor(c) ?: continue
+                    // Plain Enter submits most chat boxes; Shift+Enter adds a
+                    // line break there instead (opt-in, see AppSettings).
+                    val stroke = if (c == '\n' && currentSettingsAtSendStart.newlineAsShiftEnter) {
+                        baseStroke.copy(shift = true)
+                    } else {
+                        baseStroke
+                    }
+                    if (!connectionState.value.isUsable()) {
+                        _sendFailure.value = "Connection lost - stopped after $typedCount of " +
+                            "${result.keystrokes.size} characters. The rest was NOT sent."
+                        return@launch
+                    }
                     HidBridge.typeKeystroke(stroke)
+                    typedCount++
                     delay(charGapMs)
-                    when (c) {
+                    // Opt-in only: these Deletes are right in code editors that
+                    // auto-indent / auto-close brackets, but anywhere else (or
+                    // when inserting mid-document) they erase real text.
+                    if (currentSettingsAtSendStart.codeEditorMode) when (c) {
                         '\n' -> for (clearStroke in CLEAR_AUTO_INDENT) {
                             HidBridge.typeKeystroke(clearStroke)
                             delay(KEY_SEND_GAP_MS)
@@ -395,7 +506,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     val updated = _sendsSinceClear.value + 1
                     if (updated >= currentSettings.autoClearSendInterval.coerceAtLeast(1)) {
                         _sendsSinceClear.value = 0
-                        _clearBoxSignal.tryEmit(Unit)
+                        sendTextDraft = ""
                     } else {
                         _sendsSinceClear.value = updated
                     }
@@ -413,6 +524,22 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     /** Stops an in-progress [sendTextToLaptop] immediately - the rest of the text is never sent. */
     fun cancelSendText() {
         sendJob?.cancel()
+        _isPaused.value = false
+    }
+
+    /**
+     * Freezes an in-progress send between characters - distinct from
+     * [cancelSendText]: the job keeps running, just parked, so
+     * [resumeSendText] continues from the exact next character rather than
+     * starting over. No-op if nothing is currently sending.
+     */
+    fun pauseSendText() {
+        if (_isSending.value) _isPaused.value = true
+    }
+
+    /** Continues a send previously frozen by [pauseSendText] from where it left off. */
+    fun resumeSendText() {
+        _isPaused.value = false
     }
 
     /**
@@ -442,7 +569,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private fun sendPowerUserMenuAction(finalKeyLetter: Char) {
         viewModelScope.launch {
             // Win+X: open the Power User menu.
-            HidBridge.pressKeyCombo(HidKeyCodes.MOD_LEFT_GUI, HidKeyCodes.letter('x' - 'a'))
+            // Paced: Win+X is a shell hotkey, same as Win+PrtScn - back-to-back
+            // press/release reports may not register (see pressKeyComboPaced).
+            HidBridge.pressKeyComboPaced(HidKeyCodes.MOD_LEFT_GUI, HidKeyCodes.letter('x' - 'a'))
             delay(POWER_MENU_STEP_DELAY_MS)
             // U: "Shut down or sign out" submenu.
             HidBridge.typeKeystroke(KeyStroke(HidKeyCodes.letter('u' - 'a'), shift = false))
@@ -458,6 +587,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         // keystrokes below regardless of typing speed - those aren't
         // user-visible "typed characters" so they stay fast and fixed.
         private const val KEY_SEND_GAP_MS = 12L
+        private const val PAUSE_POLL_INTERVAL_MS = 100L
+        private const val REMOTE_TOGGLE_RESTART_GUARD_MS = 1200L
 
         // Home, then Shift+End to select to end of line (whatever the editor
         // auto-indented), then Delete to clear it - run after every Enter, see

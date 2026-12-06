@@ -39,6 +39,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -99,6 +101,7 @@ fun ShortcutsScreen(
     var showAddDialog by remember { mutableStateOf(false) }
     var editingShortcut by remember { mutableStateOf<CustomShortcut?>(null) }
     val haptic = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
 
     Column(
         modifier = Modifier
@@ -138,7 +141,14 @@ fun ShortcutsScreen(
                     canMoveDown = index < shortcuts.lastIndex,
                     onFire = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        HidBridge.pressKeyCombo(shortcut.modifiers, shortcut.key)
+                        // Win-key combos (e.g. the default "Lock screen" Win+L)
+                        // are shell hotkeys that need a gap between press and
+                        // release - same reason as System's Lock/Screenshot.
+                        if (shortcut.modifiers.toInt() and HidKeyCodes.MOD_LEFT_GUI.toInt() != 0) {
+                            scope.launch { HidBridge.pressKeyComboPaced(shortcut.modifiers, shortcut.key) }
+                        } else {
+                            HidBridge.pressKeyCombo(shortcut.modifiers, shortcut.key)
+                        }
                     },
                     onEdit = { editingShortcut = shortcut },
                     onRemove = { onShortcutsChanged(shortcuts.filterNot { it.id == shortcut.id }) },

@@ -1,9 +1,11 @@
 package com.btpcremote.ui.screens
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -33,6 +35,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,7 +43,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.btpcremote.BtPermissions
 import com.btpcremote.data.AppSettings
 import com.btpcremote.data.EraseMode
 import com.btpcremote.data.NavigationStyle
@@ -69,8 +74,14 @@ fun SettingsScreen(
     onPauseOnSpaceSecondsChange: (Int) -> Unit,
     onAutoScrollWhileSendingEnabledChange: (Boolean) -> Unit,
     onAutoScrollFrequencyChange: (Int) -> Unit,
-    onAutoScrollAmountChange: (Int) -> Unit
+    onAutoScrollAmountChange: (Int) -> Unit,
+    onCodeEditorModeChange: (Boolean) -> Unit,
+    onNewlineAsShiftEnterChange: (Boolean) -> Unit
 ) {
+    // Pairing happens outside the app (Android's Bluetooth settings or the
+    // PC's "Add a device"), so re-read the bonded list each time this tab opens.
+    LaunchedEffect(Unit) { onRefreshDevices() }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -129,6 +140,19 @@ fun SettingsScreen(
             seconds = settings.pauseOnSpaceSeconds,
             onEnabledChange = onPauseOnSpaceEnabledChange,
             onSecondsChange = onPauseOnSpaceSecondsChange
+        )
+        SwitchSettingRow(
+            title = "Line breaks as Shift+Enter",
+            description = "Use in chat apps (ChatGPT, WhatsApp Web, Teams) so a new line doesn't send the message",
+            checked = settings.newlineAsShiftEnter,
+            onCheckedChange = onNewlineAsShiftEnterChange
+        )
+        SwitchSettingRow(
+            title = "Code editor mode",
+            description = "Undo the editor's auto-indent after each new line and its auto-inserted closing " +
+                "bracket. Only for editors like VS Code - elsewhere it deletes real text.",
+            checked = settings.codeEditorMode,
+            onCheckedChange = onCodeEditorModeChange
         )
         AutoScrollSection(
             enabled = settings.autoScrollWhileSendingEnabled,
@@ -353,6 +377,27 @@ private fun AutoScrollSection(
     }
 }
 
+/** Title + description + trailing switch - same layout as the other toggle rows on this screen. */
+@Composable
+private fun SwitchSettingRow(
+    title: String,
+    description: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f).padding(end = 16.dp)) {
+            Text(title, style = MaterialTheme.typography.titleSmall)
+            Text(description, style = MaterialTheme.typography.bodyMedium)
+        }
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
 /** A labeled -/value/+ row for a small persisted integer setting - used for send-interval and jiggler-interval. */
 @Composable
 private fun NumberStepperRow(label: String, value: Int, range: IntRange, onValueChange: (Int) -> Unit) {
@@ -438,6 +483,31 @@ private fun PairNewDeviceSection() {
         discoverableSecondsLeft =
             result.resultCode.takeIf { it != Activity.RESULT_CANCELED }
     }
+    val context = LocalContext.current
+    var advertiseDenied by remember { mutableStateOf(false) }
+
+    fun launchDiscoverable() {
+        val intent = Intent(BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE).putExtra(
+            BluetoothAdapter.EXTRA_DISCOVERABLE_DURATION,
+            DISCOVERABLE_DURATION_SECONDS
+        )
+        try {
+            discoverableLauncher.launch(intent)
+        } catch (e: SecurityException) {
+            advertiseDenied = true
+        } catch (e: ActivityNotFoundException) {
+            advertiseDenied = false
+        }
+    }
+
+    // ACTION_REQUEST_DISCOVERABLE requires BLUETOOTH_ADVERTISE on API 31+;
+    // ask for it first instead of firing the intent without it.
+    val advertisePermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        advertiseDenied = !granted
+        if (granted) launchDiscoverable()
+    }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Pair a new PC", style = MaterialTheme.typography.titleSmall)
@@ -450,13 +520,20 @@ private fun PairNewDeviceSection() {
             style = MaterialTheme.typography.bodyMedium
         )
         Button(onClick = {
-            val intent = Intent(BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE).putExtra(
-                BluetoothAdapter.EXTRA_DISCOVERABLE_DURATION,
-                DISCOVERABLE_DURATION_SECONDS
-            )
-            discoverableLauncher.launch(intent)
+            if (BtPermissions.hasAdvertise(context)) {
+                launchDiscoverable()
+            } else {
+                advertisePermissionLauncher.launch(Manifest.permission.BLUETOOTH_ADVERTISE)
+            }
         }) {
             Text("Pair New Device")
+        }
+        if (advertiseDenied) {
+            Text(
+                "Pairing needs the \"Nearby devices\" permission - allow it in this app's system settings.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error
+            )
         }
         discoverableSecondsLeft?.let { seconds ->
             Text(

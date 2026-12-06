@@ -22,7 +22,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import com.btpcremote.hid.HidBridge
 import com.btpcremote.hid.HidKeyCodes
@@ -60,8 +62,21 @@ fun KeyboardScreen() {
     var history by remember { mutableStateOf(listOf("")) }
     var historyIndex by remember { mutableStateOf(0) }
 
-    /** Sends whatever Backspace/keystrokes are needed to turn [from] into [to] on the PC. */
-    fun syncPcTextTo(from: String, to: String) {
+    // Characters typed into the box that the PC never received (emoji,
+    // accented letters...), shown under the field so the skip isn't silent.
+
+    /**
+     * Sends whatever Backspace/keystrokes are needed to turn [from] into [to] on the PC.
+     *
+     * Diffs only the *typeable* projection of each string - what the PC
+     * actually received - not the raw box text. Unsupported characters are
+     * never typed on the PC, so counting them (an emoji is even 2 UTF-16
+     * chars) used to make a later delete send extra Backspaces that erased
+     * real, previously-typed text on the PC.
+     */
+    fun syncPcTextTo(rawFrom: String, rawTo: String) {
+        val from = rawFrom.typeableOnly()
+        val to = rawTo.typeableOnly()
         val commonPrefixLength = from.commonPrefixWith(to).length
         repeat(from.length - commonPrefixLength) {
             HidBridge.typeKeystroke(KeyStroke(HidKeyCodes.KEY_BACKSPACE, shift = false))
@@ -78,6 +93,14 @@ fun KeyboardScreen() {
         historyIndex = newIndex
     }
 
+    // Everything in the box that never reached the PC (emoji, accents...).
+    // Derived from the whole box rather than the last edit, so the warning
+    // stays up for as long as box and PC actually differ - it used to vanish
+    // on the very next keystroke while the emoji was still sitting there.
+    val skippedChars = remember(fieldValue.text) {
+        fieldValue.text.filter { KeyCharMap.keystrokeFor(it) == null }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -92,16 +115,32 @@ fun KeyboardScreen() {
         OutlinedTextField(
             value = fieldValue,
             onValueChange = { new ->
-                syncPcTextTo(fieldValue.text, new.text)
+                val textChanged = new.text != fieldValue.text
+                if (textChanged) {
+                    syncPcTextTo(fieldValue.text, new.text)
+                }
                 fieldValue = new
-                history = history.take(historyIndex + 1) + new.text
-                historyIndex = history.lastIndex
+                // Cursor/selection-only changes don't create an undo step.
+                if (textChanged) {
+                    history = history.take(historyIndex + 1) + new.text
+                    historyIndex = history.lastIndex
+                }
             },
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 96.dp), // a bit taller than a single-line field, so more of what's typed stays visible
             minLines = 3,
-            label = { Text("Live keyboard input") }
+            label = { Text("Live keyboard input") },
+            // Autocorrect rewrites whole words after the fact, which turns
+            // into bursts of Backspace + retype on the PC.
+            keyboardOptions = KeyboardOptions(
+                autoCorrect = false,
+                capitalization = KeyboardCapitalization.None
+            ),
+            isError = skippedChars.isNotEmpty(),
+            supportingText = if (skippedChars.isNotEmpty()) {
+                { Text("Not sent (can't be typed as a key): $skippedChars") }
+            } else null
         )
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -146,3 +185,6 @@ fun KeyboardScreen() {
         )
     }
 }
+
+/** The part of this text the PC actually receives: only characters with a HID keystroke. */
+private fun String.typeableOnly(): String = filter { KeyCharMap.keystrokeFor(it) != null }

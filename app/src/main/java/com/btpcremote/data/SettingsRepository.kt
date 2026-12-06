@@ -49,7 +49,16 @@ data class AppSettings(
     /** Send Text: sends one auto-scroll-down command every this-many typed characters. */
     val autoScrollFrequency: Int = 20,
     /** Send Text: how many wheel "clicks" each auto-scroll-down command scrolls. */
-    val autoScrollAmount: Int = 1
+    val autoScrollAmount: Int = 1,
+    /**
+     * Send Text: after each Enter, clear the editor's auto-indent (Home,
+     * Shift+End, Delete), and after each `(`/`[`/`{` delete the editor's
+     * auto-inserted closer. Only correct in code editors that do both -
+     * anywhere else those Deletes erase real text - so it's opt-in.
+     */
+    val codeEditorMode: Boolean = false,
+    /** Send Text: type line breaks as Shift+Enter, so chat boxes add a new line instead of sending. */
+    val newlineAsShiftEnter: Boolean = false
 )
 
 class SettingsRepository(private val context: Context) {
@@ -72,6 +81,8 @@ class SettingsRepository(private val context: Context) {
         val AUTO_SCROLL_WHILE_SENDING_ENABLED = booleanPreferencesKey("auto_scroll_while_sending_enabled")
         val AUTO_SCROLL_FREQUENCY = intPreferencesKey("auto_scroll_frequency")
         val AUTO_SCROLL_AMOUNT = intPreferencesKey("auto_scroll_amount")
+        val CODE_EDITOR_MODE = booleanPreferencesKey("code_editor_mode")
+        val NEWLINE_AS_SHIFT_ENTER = booleanPreferencesKey("newline_as_shift_enter")
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { prefs ->
@@ -96,7 +107,9 @@ class SettingsRepository(private val context: Context) {
             pauseOnSpaceSeconds = prefs[Keys.PAUSE_ON_SPACE_SECONDS] ?: 1,
             autoScrollWhileSendingEnabled = prefs[Keys.AUTO_SCROLL_WHILE_SENDING_ENABLED] ?: false,
             autoScrollFrequency = prefs[Keys.AUTO_SCROLL_FREQUENCY] ?: 20,
-            autoScrollAmount = prefs[Keys.AUTO_SCROLL_AMOUNT] ?: 1
+            autoScrollAmount = prefs[Keys.AUTO_SCROLL_AMOUNT] ?: 1,
+            codeEditorMode = prefs[Keys.CODE_EDITOR_MODE] ?: false,
+            newlineAsShiftEnter = prefs[Keys.NEWLINE_AS_SHIFT_ENTER] ?: false
         )
     }
 
@@ -146,6 +159,14 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setAutoScrollFrequency(value: Int) {
         context.dataStore.edit { it[Keys.AUTO_SCROLL_FREQUENCY] = value.coerceAtLeast(1) }
+    }
+
+    suspend fun setCodeEditorMode(value: Boolean) {
+        context.dataStore.edit { it[Keys.CODE_EDITOR_MODE] = value }
+    }
+
+    suspend fun setNewlineAsShiftEnter(value: Boolean) {
+        context.dataStore.edit { it[Keys.NEWLINE_AS_SHIFT_ENTER] = value }
     }
 
     suspend fun setAutoScrollAmount(value: Int) {

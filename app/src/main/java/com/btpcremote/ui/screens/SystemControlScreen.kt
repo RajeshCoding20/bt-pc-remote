@@ -27,7 +27,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -67,6 +69,7 @@ import com.btpcremote.hid.SystemControlCodes
 fun SystemControlScreen(onShutdown: () -> Unit, onRestart: () -> Unit, onSignOut: () -> Unit) {
     var pendingAction by remember { mutableStateOf<PendingAction?>(null) }
     val haptic = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
 
     fun fireInstant(action: () -> Unit) {
         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -94,9 +97,11 @@ fun SystemControlScreen(onShutdown: () -> Unit, onRestart: () -> Unit, onSignOut
                 icon = Icons.Filled.Lock,
                 modifier = Modifier.weight(1f),
                 onClick = {
-                    fireInstant {
-                        HidBridge.sendKeyboardReport(HidKeyCodes.MOD_LEFT_GUI, byteArrayOf(HidKeyCodes.letter('l' - 'a')))
-                        HidBridge.releaseAllKeys()
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    // Paced like Screenshot below: Win+L is a system hotkey
+                    // that needs a real gap between press and release.
+                    scope.launch {
+                        HidBridge.pressKeyComboPaced(HidKeyCodes.MOD_LEFT_GUI, HidKeyCodes.letter('l' - 'a'))
                     }
                 }
             )
@@ -123,7 +128,16 @@ fun SystemControlScreen(onShutdown: () -> Unit, onRestart: () -> Unit, onSignOut
                 label = "Screenshot",
                 icon = Icons.Filled.PhotoCamera,
                 modifier = Modifier.weight(1f),
-                onClick = { fireInstant { HidBridge.pressKeyCombo(HidKeyCodes.MOD_LEFT_GUI, HidKeyCodes.KEY_PRINT_SCREEN) } }
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    // Paced, not fireInstant/pressKeyCombo: a global hotkey hook
+                    // like Win+PrtScn needs the press and release reports to
+                    // arrive with a small real gap between them to register
+                    // reliably - see HidBridge.pressKeyComboPaced's kdoc.
+                    scope.launch {
+                        HidBridge.pressKeyComboPaced(HidKeyCodes.MOD_LEFT_GUI, HidKeyCodes.KEY_PRINT_SCREEN)
+                    }
+                }
             )
         }
 
@@ -144,6 +158,7 @@ fun SystemControlScreen(onShutdown: () -> Unit, onRestart: () -> Unit, onSignOut
             icon = Icons.Filled.RestartAlt,
             modifier = Modifier.fillMaxWidth(),
             containerColor = MaterialTheme.colorScheme.errorContainer,
+            contentColor = MaterialTheme.colorScheme.onErrorContainer,
             onClick = { pendingAction = PendingAction.RESTART }
         )
         IconLabelButton(
@@ -151,6 +166,7 @@ fun SystemControlScreen(onShutdown: () -> Unit, onRestart: () -> Unit, onSignOut
             icon = Icons.Filled.PowerSettingsNew,
             modifier = Modifier.fillMaxWidth(),
             containerColor = MaterialTheme.colorScheme.error,
+            contentColor = MaterialTheme.colorScheme.onError,
             onClick = { pendingAction = PendingAction.SHUTDOWN }
         )
     }
@@ -197,6 +213,9 @@ private fun IconLabelButton(
     modifier: Modifier = Modifier,
     outlined: Boolean = false,
     containerColor: Color = MaterialTheme.colorScheme.primary,
+    // Must be paired with containerColor: buttonColors() otherwise keeps
+    // onPrimary (white), which was unreadable on the light-pink errorContainer.
+    contentColor: Color = MaterialTheme.colorScheme.onPrimary,
     onClick: () -> Unit
 ) {
     val content: @Composable () -> Unit = {
@@ -209,7 +228,7 @@ private fun IconLabelButton(
         Button(
             onClick = onClick,
             modifier = modifier,
-            colors = ButtonDefaults.buttonColors(containerColor = containerColor)
+            colors = ButtonDefaults.buttonColors(containerColor = containerColor, contentColor = contentColor)
         ) { content() }
     }
 }

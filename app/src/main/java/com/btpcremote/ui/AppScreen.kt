@@ -2,6 +2,13 @@ package com.btpcremote.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.isImeVisible
+import com.btpcremote.ui.screens.COMPACT_HEIGHT_DP
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -42,6 +49,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.btpcremote.R
 import com.btpcremote.data.NavigationStyle
+import com.btpcremote.hid.isUsable
 import com.btpcremote.ui.navigation.AppDestination
 import com.btpcremote.ui.screens.KeyboardScreen
 import com.btpcremote.ui.screens.MediaScreen
@@ -53,17 +61,20 @@ import com.btpcremote.ui.screens.SystemControlScreen
 import com.btpcremote.ui.screens.TouchpadScreen
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun AppScreen(viewModel: AppViewModel = viewModel()) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val connectionState by viewModel.connectionState.collectAsStateWithLifecycle()
     val lastSendResult by viewModel.lastSendResult.collectAsStateWithLifecycle()
     val isSending by viewModel.isSending.collectAsStateWithLifecycle()
+    val isPaused by viewModel.isPaused.collectAsStateWithLifecycle()
     val lastSentCharCount by viewModel.lastSentCharCount.collectAsStateWithLifecycle()
     val sendsSinceClear by viewModel.sendsSinceClear.collectAsStateWithLifecycle()
     val bondedDevices by viewModel.bondedDevices.collectAsStateWithLifecycle()
     val jigglerEnabled by viewModel.jigglerEnabled.collectAsStateWithLifecycle()
+    val sendFailure by viewModel.sendFailure.collectAsStateWithLifecycle()
+    val bluetoothPermissionGranted by viewModel.bluetoothPermissionGranted.collectAsStateWithLifecycle()
 
     val navController = rememberNavController()
     val tabs = AppDestination.entries
@@ -71,6 +82,7 @@ fun AppScreen(viewModel: AppViewModel = viewModel()) {
     val currentRoute = backStackEntry?.destination?.route ?: AppDestination.Touchpad.route
     val selectedTabIndex = tabs.indexOfFirst { it.route == currentRoute }.coerceAtLeast(0)
     val useHamburgerNav = settings.navigationStyle == NavigationStyle.HAMBURGER
+    val imeVisible = WindowInsets.isImeVisible
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val drawerScope = rememberCoroutineScope()
 
@@ -132,8 +144,15 @@ fun AppScreen(viewModel: AppViewModel = viewModel()) {
     ) {
         Scaffold(
             topBar = {
-                Column {
-                    TopAppBar(
+                // Landscape + keyboard on Send Text: the ~64dp title bar would
+                // leave the text box almost nothing (see SendTextScreen's
+                // sideActions). Send's own "Not connected" label still shows
+                // the link state while it's hidden.
+                val hideTopBarForIme = imeVisible &&
+                    currentRoute == AppDestination.SendText.route &&
+                    LocalConfiguration.current.screenHeightDp < COMPACT_HEIGHT_DP
+                Column(if (hideTopBarForIme) Modifier.statusBarsPadding() else Modifier) {
+                    if (!hideTopBarForIme) TopAppBar(
                         navigationIcon = {
                             if (useHamburgerNav) {
                                 IconButton(onClick = { drawerScope.launch { drawerState.open() } }) {
@@ -146,7 +165,14 @@ fun AppScreen(viewModel: AppViewModel = viewModel()) {
                             ConnectionStatusChip(connectionState)
                         }
                     )
-                    if (!useHamburgerNav) {
+                    if (!bluetoothPermissionGranted) {
+                        PermissionBanner(onPermissionsMaybeChanged = viewModel::onPermissionsMaybeChanged)
+                    }
+                    // On Send Text the tab row hides while the keyboard is up -
+                    // its ~72dp is worth more to the text box than to tabs
+                    // you can't reach mid-typing anyway.
+                    val hideTabsForIme = imeVisible && currentRoute == AppDestination.SendText.route
+                    if (!useHamburgerNav && !hideTabsForIme) {
                         ScrollableTabRow(selectedTabIndex = selectedTabIndex) {
                             tabs.forEachIndexed { index, destination ->
                                 Tab(
@@ -209,7 +235,12 @@ fun AppScreen(viewModel: AppViewModel = viewModel()) {
             NavHost(
                 navController = navController,
                 startDestination = AppDestination.Touchpad.route,
-                modifier = Modifier.padding(innerPadding)
+                // consumeWindowInsets: tells inset-aware children (Send Text's
+                // imePadding) that the Scaffold already padded for the nav
+                // bar/bottom bar, so it isn't counted a second time.
+                modifier = Modifier
+                    .padding(innerPadding)
+                    .consumeWindowInsets(innerPadding)
             ) {
                 composable(AppDestination.Touchpad.route) {
                     TouchpadScreen(
@@ -222,17 +253,27 @@ fun AppScreen(viewModel: AppViewModel = viewModel()) {
                 composable(AppDestination.Keyboard.route) { KeyboardScreen() }
                 composable(AppDestination.SendText.route) {
                     SendTextScreen(
+                        text = viewModel.sendTextDraft,
+                        onTextChange = { viewModel.sendTextDraft = it },
+                        customSpeedEnabled = viewModel.sendTextCustomSpeedEnabled,
+                        onCustomSpeedEnabledChange = { viewModel.sendTextCustomSpeedEnabled = it },
+                        charsPerSecond = viewModel.sendTextCharsPerSecond,
+                        onCharsPerSecondChange = { viewModel.sendTextCharsPerSecond = it },
                         isSending = isSending,
+                        isPaused = isPaused,
                         lastResult = lastSendResult,
                         lastSentCharCount = lastSentCharCount,
+                        isConnected = connectionState.isUsable(),
+                        sendFailure = sendFailure,
                         mouseSpeed = settings.mouseSpeed,
                         mouseOverlayEnabled = mouseOverlayEnabled,
                         onMouseOverlayEnabledChange = { mouseOverlayEnabled = it },
                         autoClearAfterSend = settings.autoClearAfterSend,
                         autoClearSendInterval = settings.autoClearSendInterval,
                         sendsSinceClear = sendsSinceClear,
-                        clearBoxSignal = viewModel.clearBoxSignal,
                         onSend = viewModel::sendTextToLaptop,
+                        onPause = viewModel::pauseSendText,
+                        onResume = viewModel::resumeSendText,
                         onCancel = viewModel::cancelSendText
                     )
                 }
@@ -269,7 +310,9 @@ fun AppScreen(viewModel: AppViewModel = viewModel()) {
                         onPauseOnSpaceSecondsChange = viewModel::setPauseOnSpaceSeconds,
                         onAutoScrollWhileSendingEnabledChange = viewModel::setAutoScrollWhileSendingEnabled,
                         onAutoScrollFrequencyChange = viewModel::setAutoScrollFrequency,
-                        onAutoScrollAmountChange = viewModel::setAutoScrollAmount
+                        onAutoScrollAmountChange = viewModel::setAutoScrollAmount,
+                        onCodeEditorModeChange = viewModel::setCodeEditorMode,
+                        onNewlineAsShiftEnterChange = viewModel::setNewlineAsShiftEnter
                     )
                 }
             }

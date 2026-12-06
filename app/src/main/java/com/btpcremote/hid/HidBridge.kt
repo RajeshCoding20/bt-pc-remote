@@ -72,6 +72,23 @@ object HidBridge {
         releaseAllKeys()
     }
 
+    /**
+     * Same as [pressKeyCombo], but with a short pacing gap between the press
+     * and release reports instead of sending them back-to-back. Needed for
+     * combos a system-level hotkey hook has to actually register (e.g.
+     * Win+PrintScreen for Screenshot) - two Bluetooth HID reports with zero
+     * gap between them can arrive out of order or get coalesced, the same
+     * failure mode already documented and paced-around elsewhere in this file
+     * (see the autoscroll-while-sending note in AppViewModel.sendTextToLaptop).
+     * A plain press/release with no delay is fine for ordinary typed keys,
+     * which is why [pressKeyCombo] itself is left as-is.
+     */
+    suspend fun pressKeyComboPaced(modifiers: Byte, usageId: Byte, gapMs: Long = 20L) {
+        sendKeyboardReport(modifiers, byteArrayOf(usageId))
+        kotlinx.coroutines.delay(gapMs)
+        releaseAllKeys()
+    }
+
     /** Presses one Consumer Control key (media transport) and immediately releases it. */
     fun pressConsumerControl(usageCode: Byte) {
         manager?.sendConsumerControlReport(usageCode)

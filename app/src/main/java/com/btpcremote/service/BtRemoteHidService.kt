@@ -14,6 +14,7 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
+import com.btpcremote.BtPermissions
 import com.btpcremote.BtRemoteApp
 import com.btpcremote.MainActivity
 import com.btpcremote.R
@@ -38,7 +39,24 @@ class BtRemoteHidService : LifecycleService() {
     override fun onCreate() {
         super.onCreate()
         Log.d(TAG, "onCreate")
-        startForegroundWithNotification(ConnectionState.Unregistered)
+        // Permission can be missing here if it was revoked while the service
+        // ran: Android kills the process, then restarts this START_STICKY
+        // service on its own. On Android 14+ startForeground() with the
+        // connectedDevice type would then throw SecurityException and crash.
+        // Callers in the app never start the service without the permission
+        // (see BtPermissions), so this only covers that system-restart path.
+        if (!BtPermissions.hasBluetooth(this)) {
+            Log.w(TAG, "onCreate: Bluetooth permission missing - stopping instead of crashing")
+            stopSelf()
+            return
+        }
+        try {
+            startForegroundWithNotification(ConnectionState.Unregistered)
+        } catch (e: SecurityException) {
+            Log.e(TAG, "onCreate: startForeground rejected", e)
+            stopSelf()
+            return
+        }
 
         settingsRepository = SettingsRepository(applicationContext)
         hidManager = BluetoothHidManager(applicationContext)
@@ -129,14 +147,24 @@ class BtRemoteHidService : LifecycleService() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
+        if (!::hidManager.isInitialized) {
+            // onCreate bailed out (no permission) - don't ask to be restarted.
+            return START_NOT_STICKY
+        }
+        // The app may call startForegroundService() again while this service
+        // is already running (e.g. after a permission grant). Each such call
+        // requires startForeground() again, or Android crashes the app.
+        startForegroundWithNotification(hidManager.connectionState.value)
         return START_STICKY
     }
 
     override fun onDestroy() {
         Log.d(TAG, "onDestroy")
-        hidManager.releaseAllKeys()
-        hidManager.stop()
-        HidBridge.detach()
+        if (::hidManager.isInitialized) {
+            hidManager.releaseAllKeys()
+            hidManager.stop()
+            HidBridge.detach()
+        }
         super.onDestroy()
     }
 
@@ -199,7 +227,14 @@ class BtRemoteHidService : LifecycleService() {
         fun start(context: Context) {
             Log.d(TAG, "start() requested")
             val intent = Intent(context, BtRemoteHidService::class.java)
-            ContextCompat.startForegroundService(context, intent)
+            try {
+                ContextCompat.startForegroundService(context, intent)
+            } catch (e: IllegalStateException) {
+                // ForegroundServiceStartNotAllowedException (API 31+) when the
+                // app is no longer in the foreground, e.g. the user left right
+                // after toggling the remote on. The next app resume retries.
+                Log.w(TAG, "start(): not allowed to start foreground service now", e)
+            }
         }
 
         fun stop(context: Context) {
