@@ -56,6 +56,12 @@ scratch**, not a fork or reuse of that codebase.
 - System Control (shutdown/restart/lock): Windows only for now
 
 ### 5. Ground rules
+- **Project rules come first.** This project's way of working (plan →
+  wait for approval → test on the real phone → commit and push only when
+  the user says "push"; work on `main`, no worktrees or feature branches)
+  takes priority over any plugin or skill workflow (e.g. Superpowers'
+  brainstorming, TDD, worktree or branch-finishing steps). Use those
+  skills only where they fit inside these rules.
 - Fresh project from scratch — do not copy code from android-bt-remote or
   BtRemote repos
 - 100% free — no paid tier, no locked features

@@ -16,8 +16,14 @@ local.properties
 *.keystore
 keystore.properties
 
-# Claude Code tool-local config, not part of the app
-/.claude/
+# Claude Code tool-local config, not part of the app (installed skills,
+# plugins, local settings) - except the project's own subagents, which are
+# intentional project config worth keeping in git.
+/.claude/*
+!/.claude/agents/
 
 # Claude Code session scratch files (screenshots, logs, temp scripts)
 /scratchpad/
+
+# Record written by the `skills` installer (npx skills add); skills live in .claude/
+/skills-lock.json
