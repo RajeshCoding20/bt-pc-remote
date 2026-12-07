@@ -60,6 +60,7 @@ import androidx.core.content.IntentCompat
 import com.btpcremote.BtPermissions
 import com.btpcremote.hid.ConnectionState
 import com.btpcremote.hid.deviceOrNull
+import com.btpcremote.ui.KeyboardLayoutListItem
 import kotlinx.coroutines.delay
 
 /**
@@ -87,6 +88,8 @@ import kotlinx.coroutines.delay
 fun PairingWizardScreen(
     connectionState: ConnectionState,
     onConnect: (BluetoothDevice) -> Unit,
+    keyboardLayoutId: String,
+    onKeyboardLayoutChange: (String) -> Unit,
     onDone: () -> Unit
 ) {
     val context = LocalContext.current
@@ -301,7 +304,12 @@ fun PairingWizardScreen(
                     }
                 }
             )
-            WizardStep.DONE -> DoneStep(pcName = doneName ?: "your PC", onDone = onDone)
+            WizardStep.DONE -> DoneStep(
+                pcName = doneName ?: "your PC",
+                keyboardLayoutId = keyboardLayoutId,
+                onKeyboardLayoutChange = onKeyboardLayoutChange,
+                onDone = onDone
+            )
         }
     }
 }
@@ -513,7 +521,12 @@ private fun PairedStep(
 }
 
 @Composable
-private fun DoneStep(pcName: String, onDone: () -> Unit) {
+private fun DoneStep(
+    pcName: String,
+    keyboardLayoutId: String,
+    onKeyboardLayoutChange: (String) -> Unit,
+    onDone: () -> Unit
+) {
     Column(
         modifier = Modifier.fillMaxWidth().padding(top = 32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -531,6 +544,9 @@ private fun DoneStep(pcName: String, onDone: () -> Unit) {
             style = MaterialTheme.typography.bodyLarge,
             textAlign = TextAlign.Center
         )
+        // Asked here because a wrong layout silently mistypes symbols and
+        // letters, and right after pairing is when the user is looking.
+        KeyboardLayoutListItem(selectedId = keyboardLayoutId, onSelect = onKeyboardLayoutChange)
         Button(onClick = onDone) { Text("Start using it") }
     }
 }

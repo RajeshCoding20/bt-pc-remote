@@ -24,6 +24,7 @@ import com.btpcremote.data.SettingsRepository
 import com.btpcremote.hid.BluetoothHidManager
 import com.btpcremote.hid.ConnectionState
 import com.btpcremote.hid.HidBridge
+import com.btpcremote.hid.PcKeyboard
 import com.btpcremote.session.RemoteSession
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
@@ -78,6 +79,10 @@ class BtRemoteHidService : LifecycleService() {
         val settingsState = settingsRepository.settings
             .stateIn(lifecycleScope, SharingStarted.Eagerly, AppSettings())
         RemoteSession.attach(lifecycleScope) { settingsState.value }
+        // Keep the PC's keyboard layout in step with Settings for everything that sends keys.
+        lifecycleScope.launch {
+            settingsState.collect { PcKeyboard.setLayout(it.keyboardLayoutId) }
+        }
 
         lifecycleScope.launch {
             hidManager.connectionState.collect { state ->

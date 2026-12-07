@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.btpcremote.ui.KeyboardLayoutListItem
 import com.btpcremote.data.AppSettings
 import com.btpcremote.data.EraseMode
 import com.btpcremote.data.NavigationStyle
@@ -38,6 +39,7 @@ import com.btpcremote.ui.components.SwitchListItem
 fun SettingsScreen(
     settings: AppSettings,
     onOpenDevices: () -> Unit,
+    onKeyboardLayoutChange: (String) -> Unit,
     onMouseSpeedChange: (Float) -> Unit,
     onScrollSpeedChange: (Float) -> Unit,
     onNavigationStyleChange: (NavigationStyle) -> Unit,
@@ -70,6 +72,7 @@ fun SettingsScreen(
             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
             modifier = Modifier.clickable(onClick = onOpenDevices)
         )
+        KeyboardLayoutListItem(selectedId = settings.keyboardLayoutId, onSelect = onKeyboardLayoutChange)
 
         HorizontalDivider(modifier = Modifier.padding(top = 8.dp))
 

@@ -44,7 +44,7 @@ class KeyboardLayout private constructor(
         for (c in text) {
             if (strokes.containsKey(c)) typeable++ else unsupported.add(c)
         }
-        return TextConversionResult(typeable, unsupported)
+        return TextConversionResult(typeable, unsupported, displayName)
     }
 
     override fun toString(): String = "KeyboardLayout($id)"

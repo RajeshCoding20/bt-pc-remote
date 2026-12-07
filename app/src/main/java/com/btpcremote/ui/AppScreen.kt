@@ -489,6 +489,8 @@ fun AppScreen(viewModel: AppViewModel = viewModel()) {
                     PairingWizardScreen(
                         connectionState = connectionState,
                         onConnect = viewModel::connectToDevice,
+                        keyboardLayoutId = settings.keyboardLayoutId,
+                        onKeyboardLayoutChange = viewModel::setKeyboardLayout,
                         // Straight back to the controls, dropping Devices /
                         // the wizard from the back stack.
                         onDone = {
@@ -503,6 +505,7 @@ fun AppScreen(viewModel: AppViewModel = viewModel()) {
                     SettingsScreen(
                         settings = settings,
                         onOpenDevices = ::openDevices,
+                        onKeyboardLayoutChange = viewModel::setKeyboardLayout,
                         onMouseSpeedChange = viewModel::setMouseSpeed,
                         onScrollSpeedChange = viewModel::setScrollSpeed,
                         onNavigationStyleChange = viewModel::setNavigationStyle,

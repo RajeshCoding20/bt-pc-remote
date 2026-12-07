@@ -15,6 +15,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -27,7 +28,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import com.btpcremote.hid.HidBridge
 import com.btpcremote.hid.HidKeyCodes
-import com.btpcremote.hid.KeyCharMap
+import com.btpcremote.hid.KeyboardLayout
+import com.btpcremote.hid.PcKeyboard
 import com.btpcremote.hid.KeyStroke
 import com.btpcremote.ui.QuickKeysBar
 
@@ -53,6 +55,8 @@ import com.btpcremote.ui.QuickKeysBar
  */
 @Composable
 fun KeyboardScreen() {
+    // The PC's keyboard layout from Settings: decides which keys type each character.
+    val layout by PcKeyboard.layout.collectAsState()
     var fieldValue by remember { mutableStateOf(TextFieldValue("")) }
     // Snapshots of the field's text after every real edit, so Undo/Redo have
     // somewhere to step to. history[historyIndex] is always what's currently
@@ -74,14 +78,14 @@ fun KeyboardScreen() {
      * real, previously-typed text on the PC.
      */
     fun syncPcTextTo(rawFrom: String, rawTo: String) {
-        val from = rawFrom.typeableOnly()
-        val to = rawTo.typeableOnly()
+        val from = rawFrom.typeableOnly(layout)
+        val to = rawTo.typeableOnly(layout)
         val commonPrefixLength = from.commonPrefixWith(to).length
         repeat(from.length - commonPrefixLength) {
             HidBridge.typeKeystroke(KeyStroke(HidKeyCodes.KEY_BACKSPACE, shift = false))
         }
         for (c in to.substring(commonPrefixLength)) {
-            KeyCharMap.strokesFor(c)?.forEach { HidBridge.typeKeystroke(it) }
+            layout.strokesFor(c)?.forEach { HidBridge.typeKeystroke(it) }
         }
     }
 
@@ -96,8 +100,8 @@ fun KeyboardScreen() {
     // Derived from the whole box rather than the last edit, so the warning
     // stays up for as long as box and PC actually differ - it used to vanish
     // on the very next keystroke while the emoji was still sitting there.
-    val skippedChars = remember(fieldValue.text) {
-        fieldValue.text.filter { KeyCharMap.strokesFor(it) == null }
+    val skippedChars = remember(fieldValue.text, layout) {
+        fieldValue.text.filter { layout.strokesFor(it) == null }
     }
 
     // Scrollable, so on a short screen (landscape, large font) the key
@@ -154,7 +158,7 @@ fun KeyboardScreen() {
             ),
             isError = skippedChars.isNotEmpty(),
             supportingText = if (skippedChars.isNotEmpty()) {
-                { Text("Not sent (can't be typed as a key): $skippedChars") }
+                { Text("Not sent (the PC's ${layout.displayName} layout can't type these): $skippedChars") }
             } else null
         )
 
@@ -176,4 +180,4 @@ fun KeyboardScreen() {
 }
 
 /** The part of this text the PC actually receives: only characters with a HID keystroke. */
-private fun String.typeableOnly(): String = filter { KeyCharMap.strokesFor(it) != null }
+private fun String.typeableOnly(layout: KeyboardLayout): String = filter { layout.strokesFor(it) != null }

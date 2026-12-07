@@ -65,9 +65,16 @@ object HidBridge {
         releaseAllKeys()
     }
 
-    /** Presses a modifier+key combo (e.g. Ctrl+C) and immediately releases it. */
+    /**
+     * Presses a shortcut (e.g. Ctrl+C, or a single letter key with no
+     * modifiers) and immediately releases it. [usageId] is a US key
+     * position; it's translated to the PC's layout (see
+     * [PcKeyboard.shortcutKey]), so Ctrl+Z is still Undo on a German PC.
+     * Not for typing text - that goes through [typeKeystroke] with strokes
+     * already worked out for the layout.
+     */
     fun pressKeyCombo(modifiers: Byte, usageId: Byte) {
-        sendKeyboardReport(modifiers, byteArrayOf(usageId))
+        sendKeyboardReport(modifiers, byteArrayOf(PcKeyboard.shortcutKey(usageId)))
         releaseAllKeys()
     }
 
@@ -83,7 +90,7 @@ object HidBridge {
      * which is why [pressKeyCombo] itself is left as-is.
      */
     suspend fun pressKeyComboPaced(modifiers: Byte, usageId: Byte, gapMs: Long = 20L) {
-        sendKeyboardReport(modifiers, byteArrayOf(usageId))
+        sendKeyboardReport(modifiers, byteArrayOf(PcKeyboard.shortcutKey(usageId)))
         kotlinx.coroutines.delay(gapMs)
         releaseAllKeys()
     }

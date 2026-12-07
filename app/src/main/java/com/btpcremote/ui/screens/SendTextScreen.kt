@@ -208,7 +208,8 @@ fun SendTextScreen(
                         lastResult?.let { result ->
                             if (result.unsupportedChars.isNotEmpty()) {
                                 Text(
-                                    "Skipped ${result.unsupportedChars.size} unsupported character(s): " +
+                                    "Skipped ${result.unsupportedChars.size} character(s) the PC's " +
+                                        "${result.layoutName} layout can't type: " +
                                         result.unsupportedChars.distinct().joinToString(" ") { "'$it'" },
                                     color = MaterialTheme.colorScheme.error,
                                     style = MaterialTheme.typography.bodyLarge

@@ -28,6 +28,7 @@ import com.btpcremote.hid.deviceOrNull
 import com.btpcremote.session.RemoteSession
 import com.btpcremote.hid.HidKeyCodes
 import com.btpcremote.hid.KeyStroke
+import com.btpcremote.hid.PcKeyboard
 import com.btpcremote.hid.TextConversionResult
 import com.btpcremote.service.BtRemoteHidService
 import kotlinx.coroutines.delay
@@ -88,6 +89,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     val bondedDevices: StateFlow<List<BluetoothDevice>> = _bondedDevices.asStateFlow()
 
     init {
+        // The PC's keyboard layout, for the Keyboard tab and warnings even
+        // while the service isn't running (the service keeps it in step too).
+        viewModelScope.launch {
+            settingsRepository.settings.collect { PcKeyboard.setLayout(it.keyboardLayoutId) }
+        }
         refreshBondedDevices()
         // Auto-clear decides in the service; the draft lives here.
         viewModelScope.launch {
@@ -244,6 +250,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
      */
     fun setCustomShortcuts(shortcuts: List<CustomShortcut>) {
         viewModelScope.launch { settingsRepository.setCustomShortcuts(shortcuts) }
+    }
+
+    fun setKeyboardLayout(id: String) {
+        PcKeyboard.setLayout(id) // right away, before the setting round-trips through DataStore
+        viewModelScope.launch { settingsRepository.setKeyboardLayout(id) }
     }
 
     fun setNavigationStyle(style: NavigationStyle) {
@@ -418,10 +429,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             HidBridge.pressKeyComboPaced(HidKeyCodes.MOD_LEFT_GUI, HidKeyCodes.letter('x' - 'a'))
             delay(POWER_MENU_STEP_DELAY_MS)
             // U: "Shut down or sign out" submenu.
-            HidBridge.typeKeystroke(KeyStroke(HidKeyCodes.letter('u' - 'a'), shift = false))
+            HidBridge.pressKeyCombo(0, HidKeyCodes.letter('u' - 'a'))
             delay(POWER_MENU_STEP_DELAY_MS)
             // U = Shut down, R = Restart, I = Sign out.
-            HidBridge.typeKeystroke(KeyStroke(HidKeyCodes.letter(finalKeyLetter - 'a'), shift = false))
+            HidBridge.pressKeyCombo(0, HidKeyCodes.letter(finalKeyLetter - 'a'))
         }
     }
 

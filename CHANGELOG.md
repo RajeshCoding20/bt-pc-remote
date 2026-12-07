@@ -5,6 +5,37 @@ tracked in [TODO.md](TODO.md).
 
 ---
 
+## 2026-12-07: Round 2, step 2b: PC keyboard layout setting
+
+- **Settings → "PC keyboard layout"**, with a picker for US, UK, German,
+  French, Spanish, Italian and US-International. The same row appears on
+  the pairing wizard's last step, since a wrong layout silently mistypes.
+- **Send Text and the Keyboard tab type with the chosen layout.** Each
+  send uses one layout from start to finish.
+- **Warnings name the layout,** e.g. "Skipped 2 character(s) the PC's
+  Italian layout can't type: '`' '~'".
+- **Shortcuts follow the layout.** Windows, macOS and Linux bind letter
+  shortcuts by letter, so Ctrl+Z on a German PC is the key where US has
+  Y. This is done in one place (`HidBridge.pressKeyCombo`), so it covers
+  the built-in and custom shortcuts, the quick-keys bar, Presentation,
+  Lock, Screenshot and the power menu. Keys with no plain character on
+  the layout (F-keys, End, digits on French) keep their position, as
+  Windows expects. Custom shortcuts stay saved in US terms, so nothing
+  needs migrating.
+- **Unit tests:** 13 in total, all passing (5 new ones for the shortcut
+  translation).
+- **Tested on the phone,** with the PC still on US:
+  - Choosing German was saved, and Send Text logged "PC layout DE".
+  - Sending `zya` typed `yza` on the PC. Those are the keys where German
+    has z, y and a, so the setting reaches the keyboard.
+  - 9 of 10 runs were exact. The first lost one character, most likely
+    from the test tool itself: it tapped Alt to take focus, and Alt puts
+    a window into menu mode, which swallows a key. After switching the
+    tool to F24, 5 of 5 runs were exact.
+  - The app was set back to US afterwards.
+- **Not seen yet:** the layout row on the wizard's last step (it needs a
+  fresh pairing).
+
 ## 2026-12-07: Round 2, step 2a: keyboard layout tables
 
 - **Seven PC keyboard layouts as tables:** US, UK, German, French,

@@ -64,7 +64,13 @@ data class AppSettings(
     /** The user closed the "notifications are off" hint. */
     val notificationHintDismissed: Boolean = false,
     /** The user closed the "allow unrestricted battery" hint. */
-    val batteryHintDismissed: Boolean = false
+    val batteryHintDismissed: Boolean = false,
+    /**
+     * The keyboard layout the PC is set to (a KeyboardLayout id, e.g. "DE").
+     * The PC can't report it, so the user picks it; Send Text, the Keyboard
+     * tab and letter shortcuts all depend on it. US by default.
+     */
+    val keyboardLayoutId: String = "US"
 )
 
 class SettingsRepository(private val context: Context) {
@@ -92,6 +98,7 @@ class SettingsRepository(private val context: Context) {
         val ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
         val NOTIFICATION_HINT_DISMISSED = booleanPreferencesKey("notification_hint_dismissed")
         val BATTERY_HINT_DISMISSED = booleanPreferencesKey("battery_hint_dismissed")
+        val KEYBOARD_LAYOUT = stringPreferencesKey("keyboard_layout")
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { prefs ->
@@ -125,7 +132,8 @@ class SettingsRepository(private val context: Context) {
             // and a fresh install never flashes the main screen first.
             onboardingDone = prefs[Keys.ONBOARDING_DONE] ?: (prefs[Keys.SHORTCUTS_SEEDED] == true),
             notificationHintDismissed = prefs[Keys.NOTIFICATION_HINT_DISMISSED] ?: false,
-            batteryHintDismissed = prefs[Keys.BATTERY_HINT_DISMISSED] ?: false
+            batteryHintDismissed = prefs[Keys.BATTERY_HINT_DISMISSED] ?: false,
+            keyboardLayoutId = prefs[Keys.KEYBOARD_LAYOUT] ?: "US"
         )
     }
 
@@ -183,6 +191,10 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setNewlineAsShiftEnter(value: Boolean) {
         context.dataStore.edit { it[Keys.NEWLINE_AS_SHIFT_ENTER] = value }
+    }
+
+    suspend fun setKeyboardLayout(id: String) {
+        context.dataStore.edit { it[Keys.KEYBOARD_LAYOUT] = id }
     }
 
     suspend fun setOnboardingDone() {

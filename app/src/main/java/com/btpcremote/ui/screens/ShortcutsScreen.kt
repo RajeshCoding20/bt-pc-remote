@@ -55,6 +55,7 @@ import com.btpcremote.data.ShortcutIcon
 import com.btpcremote.hid.HidBridge
 import com.btpcremote.hid.HidKeyCodes
 import com.btpcremote.hid.KeyCharMap
+import com.btpcremote.hid.KeyboardLayouts
 import com.btpcremote.ui.allShortcutColors
 import com.btpcremote.ui.allShortcutIcons
 import com.btpcremote.ui.toComposeColor
@@ -261,7 +262,7 @@ private fun ShortcutEditDialog(
     val initialNamedKey = remember(initial) { initial?.let { s -> namedKeys.firstOrNull { it.usageId == s.key } } }
     var typedChar by remember {
         mutableStateOf(
-            if (initial != null && initialNamedKey == null) KeyCharMap.charFor(initial.key)?.toString() ?: "" else ""
+            if (initial != null && initialNamedKey == null) KeyCharMap.charFor(initial.key, KeyboardLayouts.US)?.toString() ?: "" else ""
         )
     }
     var selectedNamedKey by remember { mutableStateOf(initialNamedKey) }
@@ -274,7 +275,7 @@ private fun ShortcutEditDialog(
 
     // Reuses the same char->HID-usage table Send Text's sender uses, so
     // "which characters can be a key" stays defined in exactly one place.
-    val typedUsageId = typedChar.firstOrNull()?.lowercaseChar()?.let { KeyCharMap.keystrokeFor(it)?.usageId }
+    val typedUsageId = typedChar.firstOrNull()?.lowercaseChar()?.let { KeyCharMap.keystrokeFor(it, KeyboardLayouts.US)?.usageId }
     val usageId = selectedNamedKey?.usageId ?: typedUsageId
 
     AlertDialog(

@@ -72,7 +72,7 @@ fun PresentationScreen() {
 
             OutlinedButton(
                 modifier = Modifier.weight(1f),
-                onClick = { HidBridge.typeKeystroke(KeyStroke(HidKeyCodes.letter('b' - 'a'), shift = false)) }
+                onClick = { HidBridge.pressKeyCombo(0, HidKeyCodes.letter('b' - 'a')) }
             ) { Text("Pause/Resume") }
         }
 

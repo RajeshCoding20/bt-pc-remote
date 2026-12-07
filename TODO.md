@@ -101,8 +101,10 @@ emulator check is done (Android 9, 11, 17). Round 1 is complete.
 Plan agreed 2026-12-07: layouts US, UK, German, French, Spanish, Italian,
 US-International; composed accents included; temporary Windows layouts
 allowed for testing (remove afterwards). 2a (tables, AltGr, dead keys)
-done. Next: 2b (setting, Send Text/Keyboard/shortcuts use it), then 2c
-(typing every character on each Windows layout).
+and 2b (setting; Send Text, Keyboard tab and shortcuts use it) done.
+Next: 2c (typing every character on each Windows layout).
+- Later: the power menu's U/R/I letters depend on the Windows display
+  language, not the layout (e.g. German Windows uses other letters).
 
 - Add a setting for the PC's keyboard layout (US, UK, DE, FR, …). Send Text
   and Keyboard currently assume US, so @ " # £ and similar come out wrong

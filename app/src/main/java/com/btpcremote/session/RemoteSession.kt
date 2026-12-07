@@ -5,7 +5,7 @@ import com.btpcremote.data.AppSettings
 import com.btpcremote.data.EraseMode
 import com.btpcremote.hid.HidBridge
 import com.btpcremote.hid.HidKeyCodes
-import com.btpcremote.hid.KeyCharMap
+import com.btpcremote.hid.PcKeyboard
 import com.btpcremote.hid.KeyStroke
 import com.btpcremote.hid.TextConversionResult
 import com.btpcremote.hid.isUsable
@@ -163,7 +163,9 @@ object RemoteSession {
             _sendFailure.value = "Remote is off - turn on \"Remote enabled\" in Settings."
             return
         }
-        val result = KeyCharMap.convert(text)
+        // One layout for the whole send, even if Settings changes mid-send.
+        val layout = PcKeyboard.layout.value
+        val result = layout.convert(text)
         _lastSendResult.value = result
         val charGapMs = charsPerSecond?.let { (1000L / it.coerceAtLeast(1)).coerceAtLeast(1L) } ?: KEY_SEND_GAP_MS
         val s = settingsProvider()
@@ -179,7 +181,7 @@ object RemoteSession {
             return
         }
         val total = result.typeableCount
-        Log.i(TAG, "sendText: starting, $total characters")
+        Log.i(TAG, "sendText: starting, $total characters, PC layout ${layout.id}")
         sendJob = serviceScope.launch {
             _isSending.value = true
             _progress.value = SendProgress(0, total)
@@ -212,7 +214,7 @@ object RemoteSession {
                     }
                     // One character can be several keystrokes (a dead key then
                     // a letter, or a dead key then Space) - see KeyboardLayout.
-                    val baseStrokes = KeyCharMap.strokesFor(c) ?: continue
+                    val baseStrokes = layout.strokesFor(c) ?: continue
                     // Plain Enter submits most chat boxes; Shift+Enter adds a line break (opt-in).
                     val strokes = if (c == '\n' && s.newlineAsShiftEnter) {
                         listOf(KeyStroke(HidKeyCodes.KEY_ENTER, shift = true))
