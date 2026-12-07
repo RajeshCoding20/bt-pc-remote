@@ -2,8 +2,6 @@ package com.btpcremote.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -25,22 +23,35 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerInputScope
+import androidx.compose.ui.input.pointer.changedToDown
+import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.btpcremote.hid.HidBridge
 import com.btpcremote.hid.MouseButtons
 import com.btpcremote.ui.touch.MotionAccumulator
+import com.btpcremote.ui.touch.PointerSpeed
+import com.btpcremote.ui.touch.TouchpadGestures
 
 /**
- * Cursor pad: drag to move, tap for left-click, long-press context for right-click.
+ * Cursor pad. One finger: drag to move, tap to left-click, hold still then
+ * drag to drag (left button held), hold still and lift to right-click. Two
+ * fingers: move to scroll, tap to right-click. See [TouchpadGestures].
  */
 @Composable
 fun TouchpadScreen(
     mouseSpeed: Float,
-    scrollSpeed: Float
+    scrollSpeed: Float,
+    reverseScroll: Boolean
 ) {
     // The Jiggler used to be the first row here; it's a keep-PC-awake
     // utility, not touchpad input, so it moved to the System tab.
+    val haptic = LocalHapticFeedback.current
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -60,35 +71,24 @@ fun TouchpadScreen(
                     .fillMaxHeight()
                     .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(16.dp))
                     .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(16.dp))
-                    .pointerInput(mouseSpeed) {
-                        // Carries sub-pixel remainders between events - see MotionAccumulator.
-                        val motion = MotionAccumulator()
-                        detectDragGestures(onDragStart = { motion.reset() }) { change, dragAmount ->
-                            change.consume()
-                            motion.add(dragAmount.x * mouseSpeed, dragAmount.y * mouseSpeed) { dx, dy ->
-                                HidBridge.sendMouseReport(0, dx.toByte(), dy.toByte(), 0)
-                            }
+                    .pointerInput(mouseSpeed, scrollSpeed, reverseScroll) {
+                        touchpadGestures(mouseSpeed, scrollSpeed, reverseScroll) {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         }
-                    }
-                    .pointerInput(Unit) {
-                        detectTapGestures(
-                            onTap = {
-                                HidBridge.sendMouseReport(MouseButtons.LEFT, 0, 0, 0)
-                                HidBridge.sendMouseReport(0, 0, 0, 0)
-                            },
-                            onLongPress = {
-                                HidBridge.sendMouseReport(MouseButtons.RIGHT, 0, 0, 0)
-                                HidBridge.sendMouseReport(0, 0, 0, 0)
-                            }
-                        )
                     },
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text("Drag to move  •  Tap to click  •  Long-press to right-click")
+                Text(
+                    "Drag to move  •  Tap to click\n" +
+                        "Two fingers: scroll, or tap to right-click\n" +
+                        "Hold, then drag to drag  •  Hold and lift to right-click",
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 12.dp)
+                )
             }
 
-            ScrollStrip(scrollSpeed = scrollSpeed)
+            ScrollStrip(scrollSpeed = scrollSpeed, reverseScroll = reverseScroll)
         }
 
         Row(
@@ -124,24 +124,20 @@ fun TouchpadScreen(
  * hint of what it does; they don't need to be tapped precisely.
  */
 @Composable
-private fun ScrollStrip(scrollSpeed: Float) {
+private fun ScrollStrip(scrollSpeed: Float, reverseScroll: Boolean) {
     Column(
         modifier = Modifier
             .width(44.dp)
             .fillMaxHeight()
             .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(12.dp))
-            .pointerInput(scrollSpeed) {
+            .pointerInput(scrollSpeed, reverseScroll) {
                 // Without carrying the remainder, any drag slower than
                 // WHEEL_DRAG_DIVISOR px per event never scrolled at all.
                 val wheelMotion = MotionAccumulator()
                 detectVerticalDragGestures(onDragStart = { wheelMotion.reset() }) { change, dragAmount ->
                     change.consume()
-                    // Dragging up feels like "push the page content up" i.e.
-                    // scroll down (content moves up, same as a real trackpad's
-                    // natural-scrolling convention) - matches the two-finger
-                    // scroll gesture most people already know.
-                    wheelMotion.addWheel(-dragAmount * scrollSpeed / WHEEL_DRAG_DIVISOR) { wheel ->
+                    wheelMotion.addWheel(wheelSteps(dragAmount, scrollSpeed, reverseScroll)) { wheel ->
                         HidBridge.sendMouseReport(0, 0, 0, wheel.toByte())
                     }
                 }
@@ -153,6 +149,111 @@ private fun ScrollStrip(scrollSpeed: Float) {
         Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Scroll down", tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
+
+/**
+ * Runs the pad's gestures: feeds every pointer event to [TouchpadGestures]
+ * and sends what it decides as mouse reports. Waits for the hold deadline
+ * with a timeout so a finger held perfectly still (no events) still becomes
+ * a hold. If the pad leaves the screen mid-gesture, the finally block
+ * releases a held left button.
+ */
+private suspend fun PointerInputScope.touchpadGestures(
+    mouseSpeed: Float,
+    scrollSpeed: Float,
+    reverseScroll: Boolean,
+    onHold: () -> Unit
+) {
+    val cursorFactor = PointerSpeed.factor(density, mouseSpeed)
+    val motion = MotionAccumulator()
+    val wheelMotion = MotionAccumulator()
+    val gestures = TouchpadGestures(
+        touchSlop = viewConfiguration.touchSlop,
+        holdMillis = HOLD_MILLIS,
+        sink = object : TouchpadGestures.Sink {
+            override fun onGestureStart() {
+                motion.reset()
+                wheelMotion.reset()
+            }
+            override fun onMove(dx: Float, dy: Float, buttons: Int) {
+                // Every movement report carries the held button, or the PC
+                // would read the drag as released.
+                motion.add(dx * cursorFactor, dy * cursorFactor) { x, y ->
+                    HidBridge.sendMouseReport(buttons.toByte(), x.toByte(), y.toByte(), 0)
+                }
+            }
+            override fun onScroll(dy: Float) {
+                // Same direction and scale as the scroll strip.
+                wheelMotion.addWheel(wheelSteps(dy, scrollSpeed, reverseScroll)) { wheel ->
+                    HidBridge.sendMouseReport(0, 0, 0, wheel.toByte())
+                }
+            }
+            override fun onClick(button: Int) {
+                HidBridge.sendMouseReport(button.toByte(), 0, 0, 0)
+                HidBridge.sendMouseReport(0, 0, 0, 0)
+            }
+            override fun onDragButton(down: Boolean) {
+                HidBridge.sendMouseReport(if (down) MouseButtons.LEFT else 0, 0, 0, 0)
+            }
+            override fun onHold() = onHold()
+        }
+    )
+    try {
+        awaitPointerEventScope {
+            while (true) {
+                val deadline = gestures.holdDeadline
+                val event = if (deadline != null) {
+                    val wait = deadline - (currentEvent.changes.firstOrNull()?.uptimeMillis ?: deadline)
+                    withTimeoutOrNull(wait.coerceAtLeast(1)) { awaitPointerEvent() }
+                } else {
+                    awaitPointerEvent()
+                }
+                if (event == null) {
+                    gestures.tick(deadline!!)
+                    continue
+                }
+                // A system-cancelled touch (edge swipe, palm rejection,
+                // screen off) arrives as every finger lifting, already
+                // marked consumed - changedToUp() skips those. Treat it as
+                // a cancel: release a held button, send no click.
+                if (event.changes.any { it.previousPressed && !it.pressed && it.isConsumed }) {
+                    gestures.cancel()
+                    event.changes.forEach { it.consume() }
+                    continue
+                }
+                for (change in event.changes) {
+                    val id = change.id.value
+                    when {
+                        change.changedToDown() -> gestures.down(id, change.position.x, change.position.y, change.uptimeMillis)
+                        change.changedToUp() -> gestures.up(id, change.uptimeMillis)
+                        change.positionChanged() -> gestures.move(id, change.position.x, change.position.y, change.uptimeMillis)
+                    }
+                    change.consume()
+                }
+                // Safety net: no finger is down any more, so whatever the
+                // gesture was, it's over (never leave a button held).
+                if (event.changes.none { it.pressed } && gestures.state != TouchpadGestures.State.IDLE) {
+                    gestures.cancel()
+                }
+            }
+        }
+    } finally {
+        gestures.cancel()
+    }
+}
+
+/**
+ * Finger movement (pixels, + = down) to HID wheel steps (+ = scroll up).
+ * Default is mouse-wheel style: fingers up scroll the page up, like
+ * rolling a wheel. [reverse] gives phone style: fingers up move the
+ * content up, so the page scrolls down.
+ */
+private fun wheelSteps(fingerDy: Float, scrollSpeed: Float, reverse: Boolean): Float {
+    val steps = -fingerDy * scrollSpeed / WHEEL_DRAG_DIVISOR
+    return if (reverse) -steps else steps
+}
+
+/** Hold this long without moving to drag or right-click (the user chose 0.4 s; fixed, not the system long-press time, so it's the same on every phone). */
+private const val HOLD_MILLIS = 400L
 
 // Scales how many raw drag pixels it takes to register as one wheel "click" -
 // without this, a fast drag would instantly max out the wheel byte.

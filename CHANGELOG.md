@@ -5,6 +5,64 @@ tracked in [TODO.md](TODO.md).
 
 ---
 
+## 2026-12-08: Round 4: touchpad gestures
+
+- **New gestures on the Touchpad pad:**
+  - Two fingers moving up/down scroll, with the same direction and
+    Scroll speed setting as the scroll strip. Only when both fingers land
+    together: a second finger arriving while the cursor is already moving
+    is ignored, so a thumb brushing the pad doesn't start a scroll.
+  - A quick two-finger tap right-clicks.
+  - Holding one finger still for 0.4 s (fixed, the same on every phone)
+    until it buzzes, then moving, drags
+    with the left button held (move windows, select text); lifting
+    releases the button.
+  - Holding still and lifting without moving right-clicks. This is the
+    old long-press right-click, now on lift, because until the finger
+    moves or lifts there's no telling a drag from a right-click.
+- **Scroll direction:** mouse-wheel style by default (fingers up scroll
+  the page up), for both the strip and two fingers. New Settings switch
+  **"Reverse scroll direction"** for phone style. (An old code comment
+  claimed the strip was phone style; it wasn't, and is now correct.)
+- **Cursor speed halved and made the same on every phone.** Finger
+  movement used to count in screen pixels, so sharp screens (this
+  Galaxy: 2.8 pixels per dp) moved the cursor much further for the same
+  swipe, faster than a laptop trackpad. It now counts in dp, at 1.4 cursor
+  steps per dp at Mouse speed 1.0x. Same for the mini touchpad and drags.
+  Measured on the PC (Windows default pointer settings): a 300-pixel swipe
+  moved the cursor ~172 → ~81 pixels slowly and ~270 → ~130 fast. The
+  Mouse speed slider (0.2x-3.0x) still scales it.
+- **Unchanged:** tap = left click, one-finger move, the scroll strip, the
+  Left/Right Click buttons, the mini touchpad.
+- **How it's built:** the gesture decisions live in one plain-Kotlin class
+  (`TouchpadGestures`) with 16 unit tests; the pad feeds it touches and
+  sends what it decides. Every movement report during a drag carries the
+  held button. The button is released if the drag is cut off (leaving
+  the tab, the app closing, or Android cancelling the touch).
+- **Limits:** scrolling is up/down only (sideways would need a HID
+  descriptor change and a re-pair) and has no momentum.
+- **Code review (new code-reviewer subagent) found one serious bug,
+  fixed before testing:** a touch cancelled by the system (edge swipe,
+  palm rejection, screen off) wasn't seen as the end of the gesture, so a
+  drag could leave the PC's left button held and the pad stuck. Now a
+  cancel releases the button and sends no click. Also fixed: a second
+  finger arriving just after the hold time no longer turns a hold into a
+  two-finger gesture. Four tests added for those cases and for fingers
+  lifting in either order.
+- **Tested on the phone and PC** (a test window logging every mouse
+  event):
+  - tap → Left down/up; move → cursor moves, no button;
+  - hold and lift → Right down/up;
+  - hold then drag → Left down, moves with Left held, Left up;
+  - a real Android touch cancel mid-drag → the app logged "left button
+    up" and the PC's left button was not left held.
+- **Hand test by the user on the phone:** everything works: two-finger
+  tap and scroll, hold-then-drag, hold-and-lift, the second-finger rule
+  and the new cursor speed. (Samsung blocks adb from faking multi-touch,
+  so the two-finger gestures were tested by hand; the temporary log lines
+  added for that are removed again.)
+- Unit tests: 32 in total, all passing (2 new for the speed scaling).
+
 ## 2026-12-08: Round 3: mini touchpad label, Jiggler moved to System
 
 - **"Keep mouse active" is now "Show mini touchpad"**, which is what it

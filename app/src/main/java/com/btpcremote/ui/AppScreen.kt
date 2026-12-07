@@ -429,7 +429,8 @@ fun AppScreen(viewModel: AppViewModel = viewModel()) {
                 composable(AppDestination.Touchpad.route) {
                     TouchpadScreen(
                         mouseSpeed = settings.mouseSpeed,
-                        scrollSpeed = settings.scrollSpeed
+                        scrollSpeed = settings.scrollSpeed,
+                        reverseScroll = settings.reverseScroll
                     )
                 }
                 composable(AppDestination.Keyboard.route) { KeyboardScreen() }
@@ -516,6 +517,7 @@ fun AppScreen(viewModel: AppViewModel = viewModel()) {
                         onKeyboardLayoutChange = viewModel::setKeyboardLayout,
                         onMouseSpeedChange = viewModel::setMouseSpeed,
                         onScrollSpeedChange = viewModel::setScrollSpeed,
+                        onReverseScrollChange = viewModel::setReverseScroll,
                         onNavigationStyleChange = viewModel::setNavigationStyle,
                         onAutoClearAfterSendChange = viewModel::setAutoClearAfterSend,
                         onAutoClearSendIntervalChange = viewModel::setAutoClearSendInterval,

@@ -42,6 +42,7 @@ fun SettingsScreen(
     onKeyboardLayoutChange: (String) -> Unit,
     onMouseSpeedChange: (Float) -> Unit,
     onScrollSpeedChange: (Float) -> Unit,
+    onReverseScrollChange: (Boolean) -> Unit,
     onNavigationStyleChange: (NavigationStyle) -> Unit,
     onAutoClearAfterSendChange: (Boolean) -> Unit,
     onAutoClearSendIntervalChange: (Int) -> Unit,
@@ -93,6 +94,16 @@ fun SettingsScreen(
             valueLabel = "%.1fx".format(settings.scrollSpeed),
             onValueChange = onScrollSpeedChange,
             valueRange = SPEED_RANGE
+        )
+        SwitchListItem(
+            title = "Reverse scroll direction",
+            description = if (settings.reverseScroll) {
+                "Phone style: fingers up move the page content up"
+            } else {
+                "Mouse-wheel style: fingers up scroll the page up"
+            },
+            checked = settings.reverseScroll,
+            onCheckedChange = onReverseScrollChange
         )
         StepperListItem(
             title = "Jiggler interval",

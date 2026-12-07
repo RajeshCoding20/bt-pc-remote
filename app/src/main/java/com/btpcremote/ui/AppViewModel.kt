@@ -252,6 +252,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { settingsRepository.setCustomShortcuts(shortcuts) }
     }
 
+    fun setReverseScroll(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setReverseScroll(enabled) }
+    }
+
     fun setKeyboardLayout(id: String) {
         PcKeyboard.setLayout(id) // right away, before the setting round-trips through DataStore
         viewModelScope.launch { settingsRepository.setKeyboardLayout(id) }

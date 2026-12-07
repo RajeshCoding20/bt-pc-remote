@@ -18,6 +18,12 @@ data class AppSettings(
     val mouseSpeed: Float = 1.0f,
     val scrollSpeed: Float = 1.0f,
     /**
+     * Off (default): PC/mouse-wheel style - fingers up scroll the page up.
+     * On: phone style - fingers up push the content up (page scrolls down).
+     * Applies to the scroll strip and two-finger scroll.
+     */
+    val reverseScroll: Boolean = false,
+    /**
      * Whether the HID foreground service should be running at all. Defaults to
      * true so existing behavior (auto-start on app open) is unchanged, but lets
      * the user explicitly release the phone's single system-wide HID Device
@@ -99,12 +105,14 @@ class SettingsRepository(private val context: Context) {
         val NOTIFICATION_HINT_DISMISSED = booleanPreferencesKey("notification_hint_dismissed")
         val BATTERY_HINT_DISMISSED = booleanPreferencesKey("battery_hint_dismissed")
         val KEYBOARD_LAYOUT = stringPreferencesKey("keyboard_layout")
+        val REVERSE_SCROLL = booleanPreferencesKey("reverse_scroll")
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { prefs ->
         AppSettings(
             mouseSpeed = prefs[Keys.MOUSE_SPEED] ?: 1.0f,
             scrollSpeed = prefs[Keys.SCROLL_SPEED] ?: 1.0f,
+            reverseScroll = prefs[Keys.REVERSE_SCROLL] ?: false,
             remoteEnabled = prefs[Keys.REMOTE_ENABLED] ?: true,
             customShortcuts = decodeShortcuts(prefs[Keys.CUSTOM_SHORTCUTS] ?: ""),
             shortcutsSeeded = prefs[Keys.SHORTCUTS_SEEDED] ?: false,
@@ -191,6 +199,10 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setNewlineAsShiftEnter(value: Boolean) {
         context.dataStore.edit { it[Keys.NEWLINE_AS_SHIFT_ENTER] = value }
+    }
+
+    suspend fun setReverseScroll(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.REVERSE_SCROLL] = enabled }
     }
 
     suspend fun setKeyboardLayout(id: String) {
