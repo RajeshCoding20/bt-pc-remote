@@ -320,10 +320,11 @@ class BtRemoteHidService : LifecycleService() {
         val progress = model.progress
         val lines = mutableListOf<String>()
         if (progress != null) {
-            lines += getString(
-                if (model.paused) R.string.notif_send_paused else R.string.notif_send_progress,
-                progress.typed, progress.total
-            )
+            lines += when {
+                model.paused -> getString(R.string.notif_send_paused, progress.typed, progress.total)
+                progress.startsIn != null -> getString(R.string.notif_send_starts_in, progress.startsIn)
+                else -> getString(R.string.notif_send_progress, progress.typed, progress.total)
+            }
             builder.setProgress(progress.total.coerceAtLeast(1), progress.typed, false)
             if (model.paused) {
                 builder.addAction(0, getString(R.string.notif_action_resume), serviceAction(ACTION_RESUME_SEND, 2))

@@ -153,7 +153,7 @@ were not built.
   - A placeholder for "Live keyboard" that explains keys go straight to
     the PC.
   - Undo/Redo keys look disabled (grey); restyle them.
-- **Send Text:**
+- ~~**Send Text:**~~ Done in step 5b (see CHANGELOG.md).
   - Remove the editing-icon row. It is ambiguous: the same icons send keys
     to the PC on other tabs. Keep Paste-from-clipboard and Clear.
   - Replace the "Speed: default" switch with a speed chip and picker.

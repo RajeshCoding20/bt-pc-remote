@@ -7,6 +7,7 @@
     <string name="notif_title_disconnected">Not connected</string>
     <string name="notif_title_connecting">Connecting…</string>
     <string name="notif_send_progress">Sending text… %1$d / %2$d</string>
+    <string name="notif_send_starts_in">Typing starts in %1$d s…</string>
     <string name="notif_send_paused">Paused at %1$d / %2$d</string>
     <string name="notif_jiggler_on">Jiggler on</string>
     <string name="notif_action_pause">Pause</string>

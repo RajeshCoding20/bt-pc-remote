@@ -38,7 +38,12 @@ import kotlinx.coroutines.launch
 object RemoteSession {
 
     /** Snapshot of an in-progress send, for the notification and the UI. */
-    data class SendProgress(val typed: Int, val total: Int)
+    data class SendProgress(
+        val typed: Int,
+        val total: Int,
+        /** Seconds left before typing starts (the "Send in 3 s" countdown), or null once typing. */
+        val startsIn: Int? = null
+    )
 
     private var scope: CoroutineScope? = null
     private var settingsProvider: () -> AppSettings = { AppSettings() }
@@ -167,7 +172,7 @@ object RemoteSession {
         val layout = PcKeyboard.layout.value
         val result = layout.convert(text)
         _lastSendResult.value = result
-        val charGapMs = charsPerSecond?.let { (1000L / it.coerceAtLeast(1)).coerceAtLeast(1L) } ?: KEY_SEND_GAP_MS
+        val charGapMs = SendTiming.charGapMs(charsPerSecond)
         val s = settingsProvider()
         sendJob?.cancel()
         _lastSentCharCount.value = null
@@ -187,6 +192,32 @@ object RemoteSession {
             _progress.value = SendProgress(0, total)
             var typedCount = 0
             try {
+                if (s.sendCountdown) {
+                    // Time to click into the right window on the PC. Stop
+                    // cancels it like any send. Pause holds it, and Resume
+                    // starts the full countdown again, so there's always
+                    // time to switch windows after resuming.
+                    var left = SendTiming.COUNTDOWN_SECONDS
+                    while (left > 0) {
+                        _progress.value = SendProgress(0, total, startsIn = left)
+                        var waited = 0L
+                        while (waited < 1000L && !_isPaused.value) {
+                            delay(PAUSE_POLL_INTERVAL_MS)
+                            waited += PAUSE_POLL_INTERVAL_MS
+                        }
+                        if (_isPaused.value) {
+                            while (_isPaused.value) delay(PAUSE_POLL_INTERVAL_MS)
+                            left = SendTiming.COUNTDOWN_SECONDS
+                        } else {
+                            left--
+                        }
+                    }
+                    _progress.value = SendProgress(0, total)
+                    if (!HidBridge.connectionState.value.isUsable()) {
+                        _sendFailure.value = "Connection lost before typing started - nothing was sent."
+                        return@launch
+                    }
+                }
                 when (s.eraseMode) {
                     EraseMode.ERASE_TO_END -> {
                         // Shift+Ctrl+End selects to the end, Delete removes it - once.
@@ -302,9 +333,7 @@ object RemoteSession {
 
     private const val TAG = "RemoteSession"
 
-    // Default gap between real characters, and always the gap for the
-    // internal correction keystrokes regardless of typing speed.
-    private const val KEY_SEND_GAP_MS = 12L
+    private const val KEY_SEND_GAP_MS = SendTiming.KEY_GAP_MS
     private const val PAUSE_POLL_INTERVAL_MS = 100L
 
     private val CLEAR_AUTO_INDENT = listOf(
@@ -312,7 +341,7 @@ object RemoteSession {
         KeyStroke(HidKeyCodes.KEY_END, shift = true),
         KeyStroke(HidKeyCodes.KEY_DELETE, shift = false)
     )
-    private val AUTO_CLOSE_BRACKET_CHARS = setOf('{', '(', '[')
+    private val AUTO_CLOSE_BRACKET_CHARS = SendTiming.AUTO_CLOSE_BRACKET_CHARS
 
     // A visibly obvious jump that snaps straight back, so it doesn't drift the cursor.
     private const val JIGGLE_DISTANCE: Byte = 20

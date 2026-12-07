@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Backspace
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.ContentCut
 import androidx.compose.material.icons.filled.ContentPaste
@@ -31,13 +30,11 @@ import androidx.compose.material.icons.filled.KeyboardDoubleArrowUp
 import androidx.compose.material.icons.filled.KeyboardReturn
 import androidx.compose.material.icons.filled.LastPage
 import androidx.compose.material.icons.filled.Redo
-import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material.icons.filled.Undo
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -68,14 +65,6 @@ import com.btpcremote.ui.touch.PointerSpeed
  * two are exactly the tabs where you're reaching for it mid-typing/mid-drag,
  * not glancing at it.
  *
- * [compact] swaps this for Send Text's own trimmed-down set: just the
- * edit-relevant combos (Select All/Cut/Copy/Paste/Backspace/Undo/Redo), shown
- * as icons instead of text labels, with no arrow pad or navigation keys -
- * those don't apply to proofreading text that's about to be sent, not typed
- * live. [SendTextScreen][com.btpcremote.ui.screens.SendTextScreen]
- * renders this one inline itself now (see its own kdoc), not from the shared
- * bottomBar.
- *
  * [showDpad] hides the direction-keys/Enter cluster (see [DPad]) - only
  * Keyboard shows it now. Touchpad already has its own drag-based scroll
  * strip for moving around a screen, so a second, redundant D-pad there was
@@ -98,7 +87,6 @@ import com.btpcremote.ui.touch.PointerSpeed
 @Composable
 fun QuickKeysBar(
     modifier: Modifier = Modifier,
-    compact: Boolean = false,
     showDpad: Boolean = true,
     onUndo: () -> Unit = {},
     undoEnabled: Boolean = false,
@@ -112,10 +100,6 @@ fun QuickKeysBar(
     // way to the screen edge instead of being clipped 16dp short of it.
     contentPadding: Dp = 12.dp
 ) {
-    if (compact) {
-        CompactQuickKeysRow(modifier)
-        return
-    }
     // Two rows instead of one: the chip row scrolls horizontally and can run
     // past the screen edge on a narrow phone, which used to also carry Enter
     // and the arrow keys - meaning reaching them meant scrolling right and
@@ -189,31 +173,6 @@ fun QuickKeysBar(
     }
 }
 
-@Composable
-private fun CompactQuickKeysRow(modifier: Modifier = Modifier) {
-    // Wrapped in horizontalScroll (rather than the fillMaxWidth+SpaceEvenly it
-    // used to have) so a narrower screen or a larger system font doesn't clip
-    // the last icon - it just becomes swipeable instead.
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 12.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        QuickKeyIconButton(Icons.Filled.SelectAll, "Select all (Ctrl+A)") { ctrlCombo('a') }
-        QuickKeyIconButton(Icons.Filled.ContentCut, "Cut (Ctrl+X)") { ctrlCombo('x') }
-        QuickKeyIconButton(Icons.Filled.ContentCopy, "Copy (Ctrl+C)") { ctrlCombo('c') }
-        QuickKeyIconButton(Icons.Filled.ContentPaste, "Paste (Ctrl+V)") { ctrlCombo('v') }
-        QuickKeyIconButton(Icons.Filled.Backspace, "Backspace") {
-            HidBridge.typeKeystroke(KeyStroke(HidKeyCodes.KEY_BACKSPACE, shift = false))
-        }
-        QuickKeyIconButton(Icons.Filled.Undo, "Undo (Ctrl+Z)") { ctrlCombo('z') }
-        QuickKeyIconButton(Icons.Filled.Redo, "Redo (Ctrl+Y)") { ctrlCombo('y') }
-    }
-}
-
 private fun sendPlainKey(usageId: Byte) {
     HidBridge.typeKeystroke(KeyStroke(usageId, shift = false))
 }
@@ -221,10 +180,6 @@ private fun sendPlainKey(usageId: Byte) {
 /** Ctrl + [letter] through this sender. */
 private fun ((Byte, Byte) -> Unit).ctrl(letter: Char) =
     this(HidKeyCodes.MOD_LEFT_CTRL, HidKeyCodes.letter(letter - 'a'))
-
-private fun ctrlCombo(letter: Char) {
-    HidBridge.pressKeyCombo(HidKeyCodes.MOD_LEFT_CTRL, HidKeyCodes.letter(letter - 'a'))
-}
 
 @Composable
 private fun QuickKeyChip(label: String, onClick: () -> Unit) {
@@ -234,14 +189,6 @@ private fun QuickKeyChip(label: String, onClick: () -> Unit) {
         label = { Text(label, style = MaterialTheme.typography.bodyLarge) },
         modifier = Modifier.height(40.dp) // a bit taller than AssistChip's default ~32dp - easier to hit while typing
     )
-}
-
-@Composable
-private fun QuickKeyIconButton(icon: ImageVector, contentDescription: String, onClick: () -> Unit) {
-    val haptic = LocalHapticFeedback.current
-    IconButton(onClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onClick() }) {
-        Icon(icon, contentDescription = contentDescription)
-    }
 }
 
 /**

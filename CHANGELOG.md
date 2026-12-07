@@ -5,6 +5,41 @@ tracked in [TODO.md](TODO.md).
 
 ---
 
+## 2026-12-08: Round 5, step 5b: Send Text tab
+
+- **No more row of edit icons** under the box (Select all, Cut, Copy,
+  Paste, Backspace, Undo, Redo). They sent keys to the PC, but sat right
+  under the phone's text box, so it was unclear which one they edited.
+- **Paste and Clear box** buttons instead. Paste adds the phone's
+  clipboard text to the end of the box; the clipboard is read only when
+  you tap Paste. Clear box empties the box and sends nothing to the PC.
+- **Speed chip** ("Speed: Fast") instead of the switch and slider. Tap it
+  to pick Fast (the default) or 30, 20, 10, 5 or 2 characters a second.
+- **Preview before sending**, under the controls: how many characters will
+  be typed, roughly how long it takes, and in red any characters the PC's
+  layout can't type (they're skipped), e.g. "2 character(s) can't be typed
+  on the PC's Italian layout and will be skipped: '`' '~'".
+- **Options** button opens a sheet with the Send Text settings, which
+  moved here from Settings: erase mode, line breaks as Shift+Enter, code
+  editor mode, pause on space, auto-scroll, auto-clear. Your saved choices
+  are kept.
+- **"Send in 3 s"** (new, in Options, off by default): after Send, the app
+  waits 3 seconds so you can click into the right window on the PC. The
+  tab and the notification count down ("Typing starts in 3 s…"); Pause
+  holds the countdown (Resume starts the 3 seconds again), and Stop
+  cancels it with nothing typed.
+- **Small things:** if the clipboard has no text, Paste says so; a box
+  with nothing typeable says "Nothing here can be typed on the PC".
+- **Tested on the phone and PC** with a key logger window: Paste after
+  copying with the phone's own menu; speed picker (40 characters at 10/s
+  shown as "about 4 s"); "Hi there" sent with the countdown (3.9 s in
+  total, typed correctly) and the notification showing the countdown;
+  Stop during the countdown typed nothing; 400 characters at Fast all
+  arrived in 6.7 s, shown as "about 7 s"; the untypeable warning on the
+  Italian layout; Pause during the countdown, then Resume, counted 3 s
+  again before typing; Settings without the Send Text sections; 2x font
+  size. 49 unit tests pass (8 new, for the time estimate).
+
 ## 2026-12-08: Round 5, step 5a: Keyboard tab
 
 - **Ctrl / Alt / Shift / Win row** under the Live keyboard box. Tap once:

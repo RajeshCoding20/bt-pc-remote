@@ -65,6 +65,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     // screens don't change.
     val lastSendResult: StateFlow<TextConversionResult?> = RemoteSession.lastSendResult
     val isSending: StateFlow<Boolean> = RemoteSession.isSending
+    val sendProgress: StateFlow<RemoteSession.SendProgress?> = RemoteSession.progress
     val isPaused: StateFlow<Boolean> = RemoteSession.isPaused
     val lastSentCharCount: StateFlow<Int?> = RemoteSession.lastSentCharCount
     val sendFailure: StateFlow<String?> = RemoteSession.sendFailure
@@ -307,6 +308,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setNewlineAsShiftEnter(enabled: Boolean) {
         viewModelScope.launch { settingsRepository.setNewlineAsShiftEnter(enabled) }
+    }
+
+    fun setSendCountdown(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setSendCountdown(enabled) }
     }
 
     fun setAutoScrollAmount(value: Int) {

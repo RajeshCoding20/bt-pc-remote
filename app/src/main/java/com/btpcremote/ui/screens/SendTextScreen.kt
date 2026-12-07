@@ -24,7 +24,23 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.ContentPaste
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import android.widget.Toast
+import com.btpcremote.data.AppSettings
+import com.btpcremote.hid.PcKeyboard
+import com.btpcremote.session.SendTiming
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -32,7 +48,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -43,11 +58,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.btpcremote.R
 import com.btpcremote.hid.TextConversionResult
 import com.btpcremote.ui.MiniTouchpadStrip
-import com.btpcremote.ui.QuickKeysBar
 import kotlin.math.roundToInt
 
 /**
@@ -59,19 +74,13 @@ import kotlin.math.roundToInt
  * specifically to type something on the PC), so the mode switch was a
  * redundant extra step and has been removed.
  *
- * Deliberately minimal, in this fixed order below the message box: the
- * compact icon-only edit shortcuts (Select All/Cut/Copy/Paste/Backspace/Undo/
- * Redo - swipeable if they don't all fit), the auto-clear progress caption
- * (only while that Setting is on) beside a local-only "Clear box" button,
- * then the typing-speed toggle beside "Show mini touchpad" on the same row,
- * then Send/Stop last. This tab renders that shortcuts row and mouse toggle
- * itself now, rather than through [com.btpcremote.ui.AppScreen]'s
- * shared bottomBar (Keyboard still gets the toggle from there) - the
- * ordering above only makes sense scoped to this screen's own layout. There
- * used to be a separate "Done" button here too, but it only cleared focus
- * and hid the keyboard - exactly what Send already does, and what tapping
- * outside the text field does anyway - so it was a redundant tap target, not
- * a distinct feature, and has been removed.
+ * Below the box, in order: Paste (from the phone's clipboard, only on that
+ * tap) and Clear box; the speed chip, Options (the Send Text settings, in a
+ * sheet) and "Show mini touchpad"; then a live preview of the send
+ * (characters, rough time, characters the PC's layout can't type) and
+ * status lines; Send/Stop last. There's no row of edit keys: the same icons
+ * send keys to the PC on other tabs, which made it unclear whether they
+ * edited this box or the PC.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -84,6 +93,7 @@ fun SendTextScreen(
     onCharsPerSecondChange: (Float) -> Unit,
     isSending: Boolean,
     isPaused: Boolean,
+    startsIn: Int?,
     lastResult: TextConversionResult?,
     lastSentCharCount: Int?,
     isConnected: Boolean,
@@ -91,8 +101,8 @@ fun SendTextScreen(
     mouseSpeed: Float,
     mouseOverlayEnabled: Boolean,
     onMouseOverlayEnabledChange: (Boolean) -> Unit,
-    autoClearAfterSend: Boolean,
-    autoClearSendInterval: Int,
+    settings: AppSettings,
+    optionActions: SendTextOptionActions,
     sendsSinceClear: Int,
     onSend: (String, Int?) -> Unit,
     onPause: () -> Unit,
@@ -100,6 +110,16 @@ fun SendTextScreen(
     onCancel: () -> Unit
 ) {
     val focusManager = LocalFocusManager.current
+    val clipboard = LocalClipboardManager.current
+    val context = LocalContext.current
+    val layout by PcKeyboard.layout.collectAsState()
+    var showOptions by remember { mutableStateOf(false) }
+    val speed = if (customSpeedEnabled) charsPerSecond.roundToInt() else null
+    // Live preview of what Send will do, worked out the same way the send does.
+    val preview = remember(text, layout, speed, settings) {
+        if (text.isEmpty()) null
+        else layout.convert(text) to SendTiming.estimateMillis(text, layout, speed, settings)
+    }
     val keyboardController = LocalSoftwareKeyboardController.current
     // While the on-screen keyboard is up there is only room for the text box
     // and one action row - everything else (quick keys, speed, mouse strip,
@@ -153,50 +173,71 @@ fun SendTextScreen(
                             .onSizeChanged { controlsHeight = with(density) { it.height.toDp() } },
                         verticalArrangement = Arrangement.spacedBy(gap)
                     ) {
-                        QuickKeysBar(compact = true)
-
+                        // Paste is the one way text gets from the phone's clipboard
+                        // into the box: read only on this tap, never in the background.
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            // Only shown while the Setting is on - meaningless otherwise, same
-                            // condition the interval stepper in Settings itself uses.
-                            if (autoClearAfterSend) {
-                                val remaining = (autoClearSendInterval - sendsSinceClear).coerceAtLeast(0)
-                                Text(
-                                    "Total limit: $autoClearSendInterval · Remaining: $remaining",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                            OutlinedButton(
+                                onClick = {
+                                    val clip = clipboard.getText()?.text.orEmpty()
+                                    if (clip.isNotEmpty()) onTextChange(text + clip)
+                                    else Toast.makeText(context, "The clipboard has no text", Toast.LENGTH_SHORT).show()
+                                },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(Icons.Filled.ContentPaste, contentDescription = null)
+                                Text(" Paste")
                             }
-                            OutlinedButton(onClick = { onTextChange("") }) {
-                                // Local-only, like Keyboard tab's Clear - empties this box
-                                // without sending anything (not even a Backspace) to the PC.
+                            // Local-only, like Keyboard tab's Clear - empties this box
+                            // without sending anything (not even a Backspace) to the PC.
+                            OutlinedButton(
+                                onClick = { onTextChange("") },
+                                enabled = text.isNotEmpty(),
+                                modifier = Modifier.weight(1f)
+                            ) {
                                 Icon(Icons.Filled.Clear, contentDescription = null)
-                                Text(" Clear box")
+                                Text(" Clear box", textAlign = TextAlign.Center)
                             }
                         }
+                        // Only shown while auto-clear is on - meaningless otherwise.
+                        if (settings.autoClearAfterSend) {
+                            val remaining = (settings.autoClearSendInterval - sendsSinceClear).coerceAtLeast(0)
+                            Text(
+                                "Auto-clear every ${settings.autoClearSendInterval} sends · $remaining to go",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
 
-                        Row(
+                        FlowRow(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.Center
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Switch(checked = customSpeedEnabled, onCheckedChange = onCustomSpeedEnabledChange)
-                                Text(
-                                    if (customSpeedEnabled) "Speed: ${charsPerSecond.roundToInt()}/s" else "Speed: default",
-                                    style = MaterialTheme.typography.bodyMedium
-                                )
-                            }
+                            SpeedChip(
+                                speed = speed,
+                                onSpeedChange = { new ->
+                                    onCustomSpeedEnabledChange(new != null)
+                                    if (new != null) onCharsPerSecondChange(new.toFloat())
+                                }
+                            )
+                            AssistChip(
+                                onClick = { showOptions = true },
+                                label = { Text("Options") },
+                                leadingIcon = { Icon(Icons.Filled.Tune, contentDescription = null) },
+                                modifier = Modifier.align(Alignment.CenterVertically)
+                            )
                             // Whole row toggles (switch + words), not just the switch.
                             Row(
-                                modifier = Modifier.toggleable(
-                                    value = mouseOverlayEnabled,
-                                    role = Role.Switch,
-                                    onValueChange = onMouseOverlayEnabledChange
-                                ),
+                                modifier = Modifier
+                                    .align(Alignment.CenterVertically)
+                                    .toggleable(
+                                        value = mouseOverlayEnabled,
+                                        role = Role.Switch,
+                                        onValueChange = onMouseOverlayEnabledChange
+                                    ),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
@@ -204,19 +245,39 @@ fun SendTextScreen(
                                 Text("Show mini touchpad", style = MaterialTheme.typography.bodyMedium)
                             }
                         }
-                        if (customSpeedEnabled) {
-                            Slider(
-                                value = charsPerSecond,
-                                onValueChange = onCharsPerSecondChange,
-                                valueRange = 1f..30f,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
                         if (mouseOverlayEnabled) {
                             MiniTouchpadStrip(mouseSpeed = mouseSpeed)
                         }
 
-                        lastResult?.let { result ->
+                        if (!isSending && preview != null) {
+                            val (result, millis) = preview
+                            Text(
+                                if (result.typeableCount == 0) "Nothing here can be typed on the PC"
+                                else "${result.typeableCount} character(s) · ${formatDuration(millis)}",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            if (result.unsupportedChars.isNotEmpty()) {
+                                Text(
+                                    "${result.unsupportedChars.size} character(s) can't be typed on the PC's " +
+                                        "${result.layoutName} layout and will be skipped: " +
+                                        result.unsupportedChars.distinct().take(MAX_SHOWN_UNTYPEABLE)
+                                            .joinToString(" ") { "'$it'" },
+                                    color = MaterialTheme.colorScheme.error,
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                            }
+                        }
+                        if (isSending && !isPaused && startsIn != null) {
+                            Text(
+                                "Typing starts in $startsIn s. Click into the window on the PC where the text should go.",
+                                color = MaterialTheme.colorScheme.primary,
+                                style = MaterialTheme.typography.bodyLarge
+                            )
+                        }
+                        // After a send that auto-clear emptied the box, the preview
+                        // above is gone, so the skipped characters are listed here.
+                        lastResult?.takeIf { text.isEmpty() }?.let { result ->
                             if (result.unsupportedChars.isNotEmpty()) {
                                 Text(
                                     "Skipped ${result.unsupportedChars.size} character(s) the PC's " +
@@ -286,7 +347,7 @@ fun SendTextScreen(
             } else {
                 Button(
                     onClick = {
-                        onSend(text, if (customSpeedEnabled) charsPerSecond.roundToInt() else null)
+                        onSend(text, speed)
                         focusManager.clearFocus()
                         keyboardController?.hide()
                     },
@@ -335,7 +396,51 @@ fun SendTextScreen(
         }
         if (sideActions) actions(true, Modifier.width(SIDE_ACTIONS_WIDTH).fillMaxHeight())
     }
+
+    if (showOptions) {
+        SendTextOptionsSheet(settings = settings, actions = optionActions, onDismiss = { showOptions = false })
+    }
 }
+
+/** "Speed: Fast" chip; tapping it lists the speeds. [speed] is characters per second, null = fastest (default). */
+@Composable
+private fun SpeedChip(speed: Int?, onSpeedChange: (Int?) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        AssistChip(
+            onClick = { open = true },
+            label = { Text(if (speed == null) "Speed: Fast" else "Speed: $speed/s") },
+            leadingIcon = { Icon(Icons.Filled.Speed, contentDescription = null) }
+        )
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(
+                text = { Text("Fast (default)") },
+                onClick = { onSpeedChange(null); open = false },
+                trailingIcon = { if (speed == null) Icon(Icons.Filled.Check, contentDescription = "Selected") }
+            )
+            for (cps in SPEED_CHOICES) {
+                DropdownMenuItem(
+                    text = { Text("$cps characters a second") },
+                    onClick = { onSpeedChange(cps); open = false },
+                    trailingIcon = { if (speed == cps) Icon(Icons.Filled.Check, contentDescription = "Selected") }
+                )
+            }
+        }
+    }
+}
+
+/** "about 4 s", "about 2 min 5 s". */
+private fun formatDuration(millis: Long): String {
+    val seconds = ((millis + 999) / 1000).coerceAtLeast(1)
+    return when {
+        seconds < 60 -> "about $seconds s"
+        seconds % 60 == 0L -> "about ${seconds / 60} min"
+        else -> "about ${seconds / 60} min ${seconds % 60} s"
+    }
+}
+
+private val SPEED_CHOICES = listOf(30, 20, 10, 5, 2)
+private const val MAX_SHOWN_UNTYPEABLE = 12
 
 private val MIN_FIELD_HEIGHT = 120.dp
 

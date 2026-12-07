@@ -78,6 +78,7 @@ import com.btpcremote.ui.screens.SettingsScreen
 import com.btpcremote.ui.screens.ShortcutsScreen
 import com.btpcremote.ui.screens.SystemControlScreen
 import com.btpcremote.ui.screens.TouchpadScreen
+import com.btpcremote.ui.screens.SendTextOptionActions
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -87,6 +88,7 @@ fun AppScreen(viewModel: AppViewModel = viewModel()) {
     val lastSendResult by viewModel.lastSendResult.collectAsStateWithLifecycle()
     val isSending by viewModel.isSending.collectAsStateWithLifecycle()
     val isPaused by viewModel.isPaused.collectAsStateWithLifecycle()
+    val sendProgress by viewModel.sendProgress.collectAsStateWithLifecycle()
     val lastSentCharCount by viewModel.lastSentCharCount.collectAsStateWithLifecycle()
     val sendsSinceClear by viewModel.sendsSinceClear.collectAsStateWithLifecycle()
     val bondedDevices by viewModel.bondedDevices.collectAsStateWithLifecycle()
@@ -444,6 +446,7 @@ fun AppScreen(viewModel: AppViewModel = viewModel()) {
                         onCharsPerSecondChange = { viewModel.sendTextCharsPerSecond = it },
                         isSending = isSending,
                         isPaused = isPaused,
+                        startsIn = sendProgress?.startsIn,
                         lastResult = lastSendResult,
                         lastSentCharCount = lastSentCharCount,
                         isConnected = connectionState.isUsable(),
@@ -451,8 +454,20 @@ fun AppScreen(viewModel: AppViewModel = viewModel()) {
                         mouseSpeed = settings.mouseSpeed,
                         mouseOverlayEnabled = mouseOverlayEnabled,
                         onMouseOverlayEnabledChange = { mouseOverlayEnabled = it },
-                        autoClearAfterSend = settings.autoClearAfterSend,
-                        autoClearSendInterval = settings.autoClearSendInterval,
+                        settings = settings,
+                        optionActions = SendTextOptionActions(
+                            onSendCountdownChange = viewModel::setSendCountdown,
+                            onEraseModeChange = viewModel::setEraseMode,
+                            onNewlineAsShiftEnterChange = viewModel::setNewlineAsShiftEnter,
+                            onCodeEditorModeChange = viewModel::setCodeEditorMode,
+                            onAutoClearAfterSendChange = viewModel::setAutoClearAfterSend,
+                            onAutoClearSendIntervalChange = viewModel::setAutoClearSendInterval,
+                            onPauseOnSpaceEnabledChange = viewModel::setPauseOnSpaceEnabled,
+                            onPauseOnSpaceSecondsChange = viewModel::setPauseOnSpaceSeconds,
+                            onAutoScrollWhileSendingEnabledChange = viewModel::setAutoScrollWhileSendingEnabled,
+                            onAutoScrollFrequencyChange = viewModel::setAutoScrollFrequency,
+                            onAutoScrollAmountChange = viewModel::setAutoScrollAmount
+                        ),
                         sendsSinceClear = sendsSinceClear,
                         onSend = viewModel::sendTextToLaptop,
                         onPause = viewModel::pauseSendText,
@@ -519,17 +534,7 @@ fun AppScreen(viewModel: AppViewModel = viewModel()) {
                         onScrollSpeedChange = viewModel::setScrollSpeed,
                         onReverseScrollChange = viewModel::setReverseScroll,
                         onNavigationStyleChange = viewModel::setNavigationStyle,
-                        onAutoClearAfterSendChange = viewModel::setAutoClearAfterSend,
-                        onAutoClearSendIntervalChange = viewModel::setAutoClearSendInterval,
-                        onJigglerIntervalSecondsChange = viewModel::setJigglerIntervalSeconds,
-                        onEraseModeChange = viewModel::setEraseMode,
-                        onPauseOnSpaceEnabledChange = viewModel::setPauseOnSpaceEnabled,
-                        onPauseOnSpaceSecondsChange = viewModel::setPauseOnSpaceSeconds,
-                        onAutoScrollWhileSendingEnabledChange = viewModel::setAutoScrollWhileSendingEnabled,
-                        onAutoScrollFrequencyChange = viewModel::setAutoScrollFrequency,
-                        onAutoScrollAmountChange = viewModel::setAutoScrollAmount,
-                        onCodeEditorModeChange = viewModel::setCodeEditorMode,
-                        onNewlineAsShiftEnterChange = viewModel::setNewlineAsShiftEnter
+                        onJigglerIntervalSecondsChange = viewModel::setJigglerIntervalSeconds
                     )
                 }
             }

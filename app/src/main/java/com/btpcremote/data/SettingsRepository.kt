@@ -65,6 +65,8 @@ data class AppSettings(
     val codeEditorMode: Boolean = false,
     /** Send Text: type line breaks as Shift+Enter, so chat boxes add a new line instead of sending. */
     val newlineAsShiftEnter: Boolean = false,
+    /** Send Text: wait 3 seconds after Send before typing, to click into the right PC window. */
+    val sendCountdown: Boolean = false,
     /** First-run onboarding finished (or skipped as an existing install - see seedDefaultShortcutsIfNeeded). */
     val onboardingDone: Boolean = false,
     /** The user closed the "notifications are off" hint. */
@@ -101,6 +103,7 @@ class SettingsRepository(private val context: Context) {
         val AUTO_SCROLL_AMOUNT = intPreferencesKey("auto_scroll_amount")
         val CODE_EDITOR_MODE = booleanPreferencesKey("code_editor_mode")
         val NEWLINE_AS_SHIFT_ENTER = booleanPreferencesKey("newline_as_shift_enter")
+        val SEND_COUNTDOWN = booleanPreferencesKey("send_countdown")
         val ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
         val NOTIFICATION_HINT_DISMISSED = booleanPreferencesKey("notification_hint_dismissed")
         val BATTERY_HINT_DISMISSED = booleanPreferencesKey("battery_hint_dismissed")
@@ -134,6 +137,7 @@ class SettingsRepository(private val context: Context) {
             autoScrollAmount = prefs[Keys.AUTO_SCROLL_AMOUNT] ?: 1,
             codeEditorMode = prefs[Keys.CODE_EDITOR_MODE] ?: false,
             newlineAsShiftEnter = prefs[Keys.NEWLINE_AS_SHIFT_ENTER] ?: false,
+            sendCountdown = prefs[Keys.SEND_COUNTDOWN] ?: false,
             // Unset = decided on first run (seedDefaultShortcutsIfNeeded).
             // Until then, an install that has already run before (shortcuts
             // seeded) counts as done, so existing users never see onboarding
@@ -199,6 +203,10 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setNewlineAsShiftEnter(value: Boolean) {
         context.dataStore.edit { it[Keys.NEWLINE_AS_SHIFT_ENTER] = value }
+    }
+
+    suspend fun setSendCountdown(value: Boolean) {
+        context.dataStore.edit { it[Keys.SEND_COUNTDOWN] = value }
     }
 
     suspend fun setReverseScroll(enabled: Boolean) {

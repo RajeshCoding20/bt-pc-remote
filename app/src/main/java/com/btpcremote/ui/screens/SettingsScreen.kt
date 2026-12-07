@@ -19,10 +19,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.btpcremote.ui.KeyboardLayoutListItem
 import com.btpcremote.data.AppSettings
-import com.btpcremote.data.EraseMode
 import com.btpcremote.data.NavigationStyle
 import com.btpcremote.ui.components.ChoiceListItem
-import com.btpcremote.ui.components.DependentSettings
 import com.btpcremote.ui.components.SettingsSectionHeader
 import com.btpcremote.ui.components.SliderListItem
 import com.btpcremote.ui.components.StepperListItem
@@ -30,10 +28,8 @@ import com.btpcremote.ui.components.SwitchListItem
 
 /**
  * Settings, laid out as Material 3 list rows (see ui/components/SettingRows.kt)
- * in five sections: Connection (a link to the Devices screen), Touchpad & mouse, Send Text: typing,
- * Send Text: while sending, Appearance. Sub-settings that only apply while a
- * switch is on (intervals, pause length, scroll amount) sit indented under it
- * and only appear when it's on.
+ * in three sections: Connection (a link to the Devices screen), Touchpad & mouse, Appearance.
+ * Send Text's options moved to an Options sheet on that tab (SendTextOptionsSheet).
  */
 @Composable
 fun SettingsScreen(
@@ -44,17 +40,7 @@ fun SettingsScreen(
     onScrollSpeedChange: (Float) -> Unit,
     onReverseScrollChange: (Boolean) -> Unit,
     onNavigationStyleChange: (NavigationStyle) -> Unit,
-    onAutoClearAfterSendChange: (Boolean) -> Unit,
-    onAutoClearSendIntervalChange: (Int) -> Unit,
-    onJigglerIntervalSecondsChange: (Int) -> Unit,
-    onEraseModeChange: (EraseMode) -> Unit,
-    onPauseOnSpaceEnabledChange: (Boolean) -> Unit,
-    onPauseOnSpaceSecondsChange: (Int) -> Unit,
-    onAutoScrollWhileSendingEnabledChange: (Boolean) -> Unit,
-    onAutoScrollFrequencyChange: (Int) -> Unit,
-    onAutoScrollAmountChange: (Int) -> Unit,
-    onCodeEditorModeChange: (Boolean) -> Unit,
-    onNewlineAsShiftEnterChange: (Boolean) -> Unit
+    onJigglerIntervalSecondsChange: (Int) -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -112,88 +98,6 @@ fun SettingsScreen(
             range = 5..300,
             onValueChange = onJigglerIntervalSecondsChange
         )
-
-        HorizontalDivider(modifier = Modifier.padding(top = 8.dp))
-
-        // ---- Send Text: typing ----
-        SettingsSectionHeader("Send Text: typing")
-        ChoiceListItem(
-            title = "Erase mode",
-            description = "What Send does to existing text before typing the new text",
-            options = listOf(
-                EraseMode.OFF to "Off",
-                EraseMode.ERASE_TO_END to "Erase to end",
-                EraseMode.INSERT_OVERWRITE to "Overwrite"
-            ),
-            selected = settings.eraseMode,
-            onSelect = onEraseModeChange
-        )
-        SwitchListItem(
-            title = "Line breaks as Shift+Enter",
-            description = "For chat apps (ChatGPT, WhatsApp Web, Teams), so a new line doesn't send the message",
-            checked = settings.newlineAsShiftEnter,
-            onCheckedChange = onNewlineAsShiftEnterChange
-        )
-        SwitchListItem(
-            title = "Code editor mode",
-            description = "Undo the editor's auto-indent after each new line and its auto-inserted closing " +
-                "bracket. Only for editors like VS Code - elsewhere it deletes real text.",
-            checked = settings.codeEditorMode,
-            onCheckedChange = onCodeEditorModeChange
-        )
-
-        HorizontalDivider(modifier = Modifier.padding(top = 8.dp))
-
-        // ---- Send Text: while sending ----
-        SettingsSectionHeader("Send Text: while sending")
-        SwitchListItem(
-            title = "Auto-clear message box",
-            description = "Clear the message box automatically after sending",
-            checked = settings.autoClearAfterSend,
-            onCheckedChange = onAutoClearAfterSendChange
-        )
-        DependentSettings(visible = settings.autoClearAfterSend) {
-            StepperListItem(
-                title = "Clear every N sends",
-                value = settings.autoClearSendInterval,
-                range = 1..20,
-                onValueChange = onAutoClearSendIntervalChange
-            )
-        }
-        SwitchListItem(
-            title = "Pause on space",
-            description = "Pause typing for a moment every time a space is sent",
-            checked = settings.pauseOnSpaceEnabled,
-            onCheckedChange = onPauseOnSpaceEnabledChange
-        )
-        DependentSettings(visible = settings.pauseOnSpaceEnabled) {
-            StepperListItem(
-                title = "Pause length (seconds)",
-                value = settings.pauseOnSpaceSeconds,
-                range = 1..10,
-                onValueChange = onPauseOnSpaceSecondsChange
-            )
-        }
-        SwitchListItem(
-            title = "Auto-scroll while sending",
-            description = "Scroll the PC's view down periodically while typing is in progress",
-            checked = settings.autoScrollWhileSendingEnabled,
-            onCheckedChange = onAutoScrollWhileSendingEnabledChange
-        )
-        DependentSettings(visible = settings.autoScrollWhileSendingEnabled) {
-            StepperListItem(
-                title = "Scroll every N characters",
-                value = settings.autoScrollFrequency,
-                range = 5..100,
-                onValueChange = onAutoScrollFrequencyChange
-            )
-            StepperListItem(
-                title = "Scroll amount",
-                value = settings.autoScrollAmount,
-                range = 1..10,
-                onValueChange = onAutoScrollAmountChange
-            )
-        }
 
         HorizontalDivider(modifier = Modifier.padding(top = 8.dp))
 
