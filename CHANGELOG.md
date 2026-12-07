@@ -5,6 +5,23 @@ tracked in [TODO.md](TODO.md).
 
 ---
 
+## 2026-12-07: Round 1 emulator check (Android 9, 11, 17)
+
+- **Android 11 (API 30):** Bluetooth is granted at install, so the
+  welcome screens ask for nothing, and there's no notifications row. The
+  service registers, and the wizard's "Make phone visible" works without
+  extra permissions, showing the countdown and the phone's name. The
+  status notification shows.
+- **Android 9 (API 28):** this emulator has no Bluetooth at all. The app
+  doesn't crash: it shows "No Bluetooth" with a help button, and the
+  service runs with its notification.
+- **"Not supported" message** (Android 17 emulator with the Bluetooth
+  keyboard service switched off): after 5 s the chip reads "Not
+  supported", and the "What can I do?" box explains it.
+- **Fix:** on Android 9–11 the permissions screen said "Nearby devices",
+  which is the Android 12+ name. It now reads "Bluetooth (allowed at
+  install)".
+
 ## 2026-12-07: Round 1, step 1d: onboarding, hints, unpair detection
 
 - **Unpair detection.** If the PC is unpaired (for example in Android's

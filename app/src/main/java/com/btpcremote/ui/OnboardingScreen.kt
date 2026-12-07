@@ -158,7 +158,10 @@ private fun PermissionsPage(onPermissionsChanged: () -> Unit) {
     )
     PermissionRow(
         icon = Icons.Filled.Bluetooth,
-        title = "Nearby devices (needed)",
+        // "Nearby devices" is the Android 12+ name; before that Bluetooth
+        // access is granted at install, with no prompt.
+        title = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) "Nearby devices (needed)"
+        else "Bluetooth (allowed at install)",
         why = "To act as a Bluetooth keyboard and mouse and connect to your PC.",
         granted = bluetoothOk
     )

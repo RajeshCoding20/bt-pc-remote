@@ -40,9 +40,8 @@ explicitly; 3–6 keep the review's suggested order.
 Steps 1a (connection states, Disconnect, backup restore), 1b (Devices
 screen, tappable chip, empty state, "Remote enabled" moved) and 1c
 (pairing wizard) are done; see CHANGELOG.md. 1d (onboarding, hints) and
-the unpair-detection fix are built and tested on the phone. Left: the
-emulator check of the Android 9–11 permission paths and the "not
-supported" message.
+the unpair-detection fix are built and tested on the phone, and the
+emulator check is done (Android 9, 11, 17). Round 1 is complete.
 
 - ~~**New (found in 1c): unpair detection doesn't work on Android 16 /
   Samsung.**~~ Done (1d round): the bond state is checked when the link
@@ -78,13 +77,14 @@ supported" message.
   - Remind the user to confirm the PIN on both screens.
   - Detect success and move on automatically.
 - ~~**"Remote enabled"** moves to an Advanced section, with a plainer label.~~ Done (1b).
-- ~~**"Phone not supported" message.**~~ Done (1a); not yet seen on a real unsupported phone. Some phones have no Bluetooth HID
+- ~~**"Phone not supported" message.**~~ Done (1a); seen on an API 37 emulator with the HID Device service switched off. Some phones have no Bluetooth HID
   Device profile, so `getProfileProxy` fails. Say plainly: "This phone
   doesn't support acting as a Bluetooth keyboard."
 - **Permission and notification hints:**
   - ~~Android 13+: if notifications are denied, show a one-line hint.~~ Done (1d). Without
     them the user loses the status and the Pause/Stop controls.
-  - Android 9–11 (API 28–30): review the permission code paths
+  - ~~Android 9–11 (API 28–30): review the permission code paths~~ Done:
+    emulator check passed on API 28 and 30 (see CHANGELOG).
     (location + BLUETOOTH/BLUETOOTH_ADMIN rather than BLUETOOTH_CONNECT).
     These have never been tested; so far only Android 16 has.
 - ~~**Battery-optimization prompt.**~~ Done (1d): a card after connecting, and a row in Devices → Advanced. An optional prompt to exempt the app,
