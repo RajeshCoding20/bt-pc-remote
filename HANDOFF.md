@@ -29,8 +29,9 @@ Also read: `CLAUDE.md` (project rules), `TODO.md` (agreed plan),
 - **Round 1 plan** (approved 2026-12-07) is split into four steps:
   - 1a: connection states, Disconnect, backup restore. Done.
   - 1b: Devices screen, tappable chip, empty state. Done.
-  - 1c: pairing wizard. Next.
-  - 1d: onboarding, notification and battery hints.
+  - 1c: pairing wizard. Done, not committed yet (waiting for "push").
+  - 1d: onboarding, notification and battery hints. Next. Also the
+    unpair-detection fix noted in TODO.md.
 - **Decisions for Round 1** (the user said yes to all three):
   - The wizard may show the phone's own Bluetooth name. Show it only
     inside the wizard.
@@ -156,6 +157,16 @@ Always restore the phone settings after testing.
   Idle at launch doesn't flash.
 - **Devices** is a route (`DEVICES_ROUTE`), not a tab:
   `ui/screens/DevicesScreen.kt`. Settings only links to it.
+- **Pairing wizard** is a route (`PAIR_ROUTE`):
+  `ui/screens/PairingWizardScreen.kt`. It detects a new pairing by checking
+  the bonded list every second; it doesn't rely on the broadcast (see
+  below). It treats a PC as connected only if that PC wasn't already
+  connected when visibility started.
+- **ACTION_BOND_STATE_CHANGED is not delivered to this app** on the S24 /
+  Android 16. Proven with `dumpsys activity broadcasts history`: the app
+  isn't in the delivery list, while adapter STATE_CHANGED (same receiver)
+  is delivered. Don't build features on the bond broadcast; poll
+  `bondedDevices` / `bondState` instead.
 - **`ui/components/SettingRows.kt`:** shared Material 3 rows
   (SwitchListItem, ChoiceListItem, SliderListItem, StepperListItem). Use
   them for any new settings rows.
@@ -177,6 +188,7 @@ Always restore the phone settings after testing.
 | Settings layout, switch cut-offs, dropdown nav | Round C | Screenshots, including landscape and 2× font |
 | Round 1 step 1a: Disconnect doesn't auto-reconnect; unpaired saved PC cleared; real drop still reconnects; gives up as CONNECTION_LOST | See CHANGELOG | Logcat. PC Bluetooth toggled from this laptop with the WinRT Radio API (see below) |
 | Round 1 step 1b: Devices screen, chip actions, bar, empty state, Forget | See CHANGELOG | Screenshots + logcat, including 2× font |
+| Round 1 step 1c: pairing wizard | See CHANGELOG | Real re-pair by the user (unpaired on both sides, paired using only the wizard): logcat showed "new PC connected" 3 s after the PIN. The "paired but not connected" fallback hasn't been seen yet |
 
 **Known limitations the user accepted:**
 - The wakelock test ran on USB power (USB can keep the CPU awake).

@@ -1,0 +1,545 @@
+package com.btpcremote.ui.screens
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothManager
+import android.content.ActivityNotFoundException
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.SystemClock
+import android.util.Log
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Headphones
+import androidx.compose.material.icons.filled.Smartphone
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.core.content.IntentCompat
+import com.btpcremote.BtPermissions
+import com.btpcremote.hid.ConnectionState
+import kotlinx.coroutines.delay
+
+/**
+ * Step-by-step pairing with a new PC:
+ *
+ * 1. READY: what to open on the PC, then "Make phone visible".
+ * 2. VISIBLE: a live countdown, the phone's own Bluetooth name in big type
+ *    (the PC lists that, not "BT PC Remote" - the #1 pairing confusion), a
+ *    drawn sketch of the PC's "Add a device" list, and the "confirm the
+ *    number on both screens" reminder.
+ * 3. PAIRED: a new bond appeared; waiting for the PC to open the keyboard
+ *    connection (it normally does by itself), nudging it if it doesn't.
+ * 4. DONE: connected - moves on automatically, no button to find.
+ *
+ * Showing the phone's Bluetooth name here was agreed with the user: it's
+ * needed to find the phone on the PC, and it only appears in this wizard
+ * (it often contains the owner's name, so not in Settings or Devices).
+ *
+ * The countdown can't notice Android ending visibility early: that
+ * broadcast (ACTION_SCAN_MODE_CHANGED) needs BLUETOOTH_SCAN, a permission
+ * this app deliberately doesn't hold. It runs from the duration Android
+ * actually granted, and offers "Make visible again" when it ends.
+ */
+@Composable
+fun PairingWizardScreen(
+    connectionState: ConnectionState,
+    onConnect: (BluetoothDevice) -> Unit,
+    onDone: () -> Unit
+) {
+    val context = LocalContext.current
+    val adapter = remember {
+        (context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter
+    }
+    val phoneName = remember { adapter?.safeName() }
+
+    var step by rememberSaveable { mutableStateOf(WizardStep.READY) }
+    // Visibility deadline on the elapsedRealtime clock (survives rotation;
+    // unaffected by the user changing the wall clock).
+    var visibleUntil by rememberSaveable { mutableLongStateOf(0L) }
+    var secondsLeft by remember { mutableIntStateOf(0) }
+    var visibilityDeclined by rememberSaveable { mutableStateOf(false) }
+    var advertiseDenied by rememberSaveable { mutableStateOf(false) }
+    // A PC already connected when the phone became visible doesn't count as
+    // "the new PC connected" (e.g. the wizard opened while connected).
+    var connectedAtStart by rememberSaveable { mutableStateOf<String?>(null) }
+    var bondingName by rememberSaveable { mutableStateOf<String?>(null) }
+    var pairedAddress by rememberSaveable { mutableStateOf<String?>(null) }
+    var pairedName by rememberSaveable { mutableStateOf<String?>(null) }
+    var doneName by rememberSaveable { mutableStateOf<String?>(null) }
+    var showConnectFallback by rememberSaveable { mutableStateOf(false) }
+    // Paired devices when the wizard opened: a new address in the bonded
+    // list later = the PC the user just paired.
+    val bondedAtStart = rememberSaveable { ArrayList(adapter?.safeBondedAddresses().orEmpty()) }
+
+    val discoverableLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        // For ACTION_REQUEST_DISCOVERABLE, resultCode IS the granted duration
+        // in seconds, or RESULT_CANCELED if the user declined.
+        if (result.resultCode == Activity.RESULT_CANCELED) {
+            visibilityDeclined = true
+            return@rememberLauncherForActivityResult
+        }
+        Log.i(TAG, "discoverable granted for ${result.resultCode}s")
+        visibilityDeclined = false
+        visibleUntil = SystemClock.elapsedRealtime() + result.resultCode * 1000L
+        if (step == WizardStep.READY) {
+            connectedAtStart = (connectionState as? ConnectionState.Connected)?.device?.address
+            step = WizardStep.VISIBLE
+        }
+    }
+
+    fun launchDiscoverable() {
+        val intent = Intent(BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE)
+            .putExtra(BluetoothAdapter.EXTRA_DISCOVERABLE_DURATION, DISCOVERABLE_SECONDS)
+        try {
+            discoverableLauncher.launch(intent)
+        } catch (e: SecurityException) {
+            advertiseDenied = true
+        } catch (e: ActivityNotFoundException) {
+            Log.w(TAG, "no activity for ACTION_REQUEST_DISCOVERABLE", e)
+        }
+    }
+
+    // ACTION_REQUEST_DISCOVERABLE requires BLUETOOTH_ADVERTISE on API 31+.
+    val advertisePermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        advertiseDenied = !granted
+        if (granted) launchDiscoverable()
+    }
+
+    fun makeVisible() {
+        if (BtPermissions.hasAdvertise(context)) launchDiscoverable()
+        else advertisePermissionLauncher.launch(Manifest.permission.BLUETOOTH_ADVERTISE)
+    }
+
+    // Countdown tick.
+    LaunchedEffect(visibleUntil) {
+        while (true) {
+            secondsLeft = ((visibleUntil - SystemClock.elapsedRealtime() + 999) / 1000)
+                .toInt().coerceAtLeast(0)
+            if (secondsLeft == 0) break
+            delay(250)
+        }
+    }
+
+    fun onNewBond(device: BluetoothDevice) {
+        bondingName = null
+        if (pairedAddress == device.address) return
+        pairedAddress = device.address
+        pairedName = device.displayName()
+        if (step == WizardStep.READY || step == WizardStep.VISIBLE) step = WizardStep.PAIRED
+    }
+
+    // Detect the new pairing by polling the bonded list. On the test phone
+    // (Galaxy S24 Ultra, Android 16) ACTION_BOND_STATE_CHANGED is NOT
+    // delivered to this app at all - it's absent from the broadcast's
+    // delivery list even though the receiver is registered and
+    // BLUETOOTH_CONNECT is granted - so the receiver below alone never
+    // fired. The PC usually connects within seconds anyway (the
+    // connection check below catches that); this catches a PC that pairs
+    // but doesn't connect, so the auto-connect fallback can kick in.
+    LaunchedEffect(step) {
+        if (step != WizardStep.READY && step != WizardStep.VISIBLE) return@LaunchedEffect
+        while (true) {
+            adapter?.safeBondedDevices()
+                ?.firstOrNull { it.address !in bondedAtStart }
+                ?.let {
+                    Log.i(TAG, "new bonded device found by polling: ${it.address}")
+                    onNewBond(it)
+                    return@LaunchedEffect
+                }
+            delay(BOND_POLL_MS)
+        }
+    }
+
+    // Same, from the broadcast, on phones that do deliver it - there it
+    // also gives the "Pairing… confirm the number" hint (BONDING).
+    DisposableEffect(Unit) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(c: Context, intent: Intent) {
+                val device = IntentCompat.getParcelableExtra(
+                    intent, BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java
+                ) ?: return
+                when (intent.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, BluetoothDevice.ERROR)) {
+                    BluetoothDevice.BOND_BONDING -> {
+                        Log.i(TAG, "bonding with ${device.address}")
+                        bondingName = device.displayName()
+                    }
+                    BluetoothDevice.BOND_BONDED -> {
+                        Log.i(TAG, "bonded with ${device.address}")
+                        onNewBond(device)
+                    }
+                    BluetoothDevice.BOND_NONE -> bondingName = null // cancelled / PIN rejected
+                }
+            }
+        }
+        ContextCompat.registerReceiver(
+            context, receiver,
+            IntentFilter(BluetoothDevice.ACTION_BOND_STATE_CHANGED),
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+        onDispose { context.unregisterReceiver(receiver) }
+    }
+
+    // Success: a PC that wasn't already connected when we started connects.
+    LaunchedEffect(connectionState, step) {
+        val connected = connectionState as? ConnectionState.Connected ?: return@LaunchedEffect
+        if (step != WizardStep.VISIBLE && step != WizardStep.PAIRED) return@LaunchedEffect
+        val address = connected.device.address
+        if (address == pairedAddress || address != connectedAtStart) {
+            Log.i(TAG, "new PC connected: $address")
+            doneName = connected.device.displayName()
+            step = WizardStep.DONE
+        }
+    }
+
+    // Paired but the PC hasn't opened the keyboard link: ask for it once,
+    // then offer a manual button.
+    LaunchedEffect(step, pairedAddress) {
+        if (step != WizardStep.PAIRED) return@LaunchedEffect
+        val device = pairedAddress?.let { runCatching { adapter?.getRemoteDevice(it) }.getOrNull() }
+            ?: return@LaunchedEffect
+        delay(AUTO_CONNECT_AFTER_MS)
+        Log.i(TAG, "paired but not connected after ${AUTO_CONNECT_AFTER_MS}ms - requesting connection")
+        onConnect(device)
+        delay(SHOW_CONNECT_BUTTON_AFTER_MS)
+        showConnectFallback = true
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        when (step) {
+            WizardStep.READY -> ReadyStep(
+                phoneName = phoneName,
+                declined = visibilityDeclined,
+                advertiseDenied = advertiseDenied,
+                onMakeVisible = ::makeVisible
+            )
+            WizardStep.VISIBLE -> VisibleStep(
+                phoneName = phoneName,
+                secondsLeft = secondsLeft,
+                bondingName = bondingName,
+                onMakeVisibleAgain = ::makeVisible
+            )
+            WizardStep.PAIRED -> PairedStep(
+                pcName = pairedName ?: "your PC",
+                showConnect = showConnectFallback,
+                onConnect = {
+                    pairedAddress?.let { address ->
+                        runCatching { adapter?.getRemoteDevice(address) }.getOrNull()?.let(onConnect)
+                    }
+                }
+            )
+            WizardStep.DONE -> DoneStep(pcName = doneName ?: "your PC", onDone = onDone)
+        }
+    }
+}
+
+private enum class WizardStep { READY, VISIBLE, PAIRED, DONE }
+
+@Composable
+private fun ReadyStep(
+    phoneName: String?,
+    declined: Boolean,
+    advertiseDenied: Boolean,
+    onMakeVisible: () -> Unit
+) {
+    // (No heading: the top bar already says "Pair a new PC".)
+    NumberedStep(1, "On the PC, start adding a Bluetooth device.") {
+        Text(
+            "Windows: Settings → Bluetooth & devices → Add device → Bluetooth\n" +
+                "Mac: System Settings → Bluetooth\n" +
+                "Linux: Bluetooth settings",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+    NumberedStep(2, "Make this phone visible to the PC for 2 minutes (button below).")
+    NumberedStep(
+        3,
+        "On the PC, pick ${phoneName?.let { "\"$it\"" } ?: "your phone's name"}: " +
+            "that's your phone's own name. \"BT PC Remote\" won't appear in the list."
+    )
+    NumberedStep(4, "A number appears on the PC and on this phone. Check they match, then confirm on both.")
+    Button(onClick = onMakeVisible, modifier = Modifier.fillMaxWidth()) {
+        Text("Make phone visible")
+    }
+    if (declined) {
+        Text(
+            "The phone wasn't made visible. Tap the button again and choose Allow.",
+            color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.bodyMedium
+        )
+    }
+    if (advertiseDenied) {
+        Text(
+            "Pairing needs the \"Nearby devices\" permission. Allow it in this app's system settings.",
+            color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.bodyMedium
+        )
+    }
+}
+
+@Composable
+private fun VisibleStep(
+    phoneName: String?,
+    secondsLeft: Int,
+    bondingName: String?,
+    onMakeVisibleAgain: () -> Unit
+) {
+    if (secondsLeft > 0) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(
+                "%d:%02d".format(secondsLeft / 60, secondsLeft % 60),
+                style = MaterialTheme.typography.displaySmall,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Text("This phone is visible to nearby PCs", style = MaterialTheme.typography.bodyLarge)
+        }
+    } else {
+        Text(
+            "The phone isn't visible any more.",
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.error
+        )
+        OutlinedButton(onClick = onMakeVisibleAgain) { Text("Make visible again") }
+    }
+
+    Text("On the PC, pick this name:", style = MaterialTheme.typography.titleMedium)
+    Surface(
+        color = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Text(
+                phoneName ?: "Your phone's Bluetooth name",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                "Not \"BT PC Remote\": the PC shows your phone's own name.",
+                style = MaterialTheme.typography.bodyMedium
+            )
+        }
+    }
+
+    AddDeviceSketch(phoneName = phoneName ?: "Your phone")
+
+    if (bondingName != null) {
+        Surface(
+            color = MaterialTheme.colorScheme.tertiaryContainer,
+            contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 3.dp)
+                Text(
+                    "Pairing with $bondingName… Check the number matches on both screens and " +
+                        "confirm on both.",
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.padding(start = 16.dp)
+                )
+            }
+        }
+    } else {
+        Text(
+            "When a number appears on the PC and on this phone, check they match and confirm on " +
+                "both. If you miss the phone's prompt, pairing fails silently.",
+            style = MaterialTheme.typography.bodyMedium
+        )
+    }
+}
+
+/**
+ * A simple drawn stand-in for the PC's "Add a device" list - not a
+ * screenshot of anyone's real UI. It shows the one thing that matters:
+ * the entry to pick is the phone's own name.
+ */
+@Composable
+private fun AddDeviceSketch(phoneName: String) {
+    Text("On the PC it looks something like this:", style = MaterialTheme.typography.titleSmall)
+    Surface(
+        color = Color(0xFF2B2B2B),
+        contentColor = Color.White,
+        shape = RoundedCornerShape(12.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Add a device", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "Select a device below to connect.",
+                style = MaterialTheme.typography.bodySmall,
+                color = Color(0xFFBDBDBD)
+            )
+            SketchRow(Icons.Filled.Smartphone, phoneName, highlighted = true)
+            SketchRow(Icons.Filled.Headphones, "Other device", highlighted = false)
+        }
+    }
+}
+
+@Composable
+private fun SketchRow(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, highlighted: Boolean) {
+    Surface(
+        color = if (highlighted) Color(0xFF3A3A3A) else Color.Transparent,
+        contentColor = if (highlighted) Color.White else Color(0xFF9E9E9E),
+        border = if (highlighted) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
+        shape = RoundedCornerShape(8.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, contentDescription = null)
+            Text(label, modifier = Modifier.padding(start = 12.dp).weight(1f))
+            if (highlighted) {
+                Text(
+                    "← pick this",
+                    color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.labelLarge
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PairedStep(pcName: String, showConnect: Boolean, onConnect: () -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(top = 32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        CircularProgressIndicator()
+        Text(
+            "Paired with $pcName. Connecting…",
+            style = MaterialTheme.typography.titleLarge,
+            textAlign = TextAlign.Center
+        )
+        if (showConnect) {
+            Text(
+                "The PC hasn't connected yet. Try connecting from here:",
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center
+            )
+            Button(onClick = onConnect) { Text("Connect") }
+        }
+    }
+}
+
+@Composable
+private fun DoneStep(pcName: String, onDone: () -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(top = 32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Icon(
+            Icons.Filled.CheckCircle,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(72.dp)
+        )
+        Text("Connected to $pcName", style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
+        Text(
+            "Your phone now works as this PC's keyboard and mouse. It reconnects by itself next time.",
+            style = MaterialTheme.typography.bodyLarge,
+            textAlign = TextAlign.Center
+        )
+        Button(onClick = onDone) { Text("Start using it") }
+    }
+}
+
+@Composable
+private fun NumberedStep(number: Int, text: String, extra: (@Composable () -> Unit)? = null) {
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Surface(
+            color = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
+            shape = RoundedCornerShape(50),
+            modifier = Modifier.size(28.dp)
+        ) {
+            Text(
+                "$number",
+                textAlign = TextAlign.Center,
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(text, style = MaterialTheme.typography.bodyLarge)
+            extra?.invoke()
+        }
+    }
+}
+
+@SuppressLint("MissingPermission")
+private fun BluetoothAdapter.safeBondedDevices(): Set<BluetoothDevice>? = try {
+    bondedDevices
+} catch (e: SecurityException) {
+    null
+}
+
+private fun BluetoothAdapter.safeBondedAddresses(): List<String> =
+    safeBondedDevices().orEmpty().map { it.address }
+
+@SuppressLint("MissingPermission")
+private fun BluetoothAdapter.safeName(): String? = try {
+    name
+} catch (e: SecurityException) {
+    null
+}
+
+private const val TAG = "PairingWizard"
+private const val DISCOVERABLE_SECONDS = 120
+private const val AUTO_CONNECT_AFTER_MS = 8_000L
+private const val BOND_POLL_MS = 1_000L
+private const val SHOW_CONNECT_BUTTON_AFTER_MS = 7_000L

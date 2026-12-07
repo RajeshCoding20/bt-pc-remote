@@ -37,9 +37,18 @@ explicitly; 3–6 keep the review's suggested order.
 
 ## Round 1: First-run and connection overhaul
 
-Step 1a (connection states, Disconnect, backup restore) and step 1b
-(Devices screen, tappable chip, empty state, "Remote enabled" moved) are
-done; see CHANGELOG.md. Left: 1c pairing wizard, 1d onboarding and hints.
+Steps 1a (connection states, Disconnect, backup restore), 1b (Devices
+screen, tappable chip, empty state, "Remote enabled" moved) and 1c
+(pairing wizard) are done; see CHANGELOG.md. Left: 1d onboarding and
+hints, plus the unpair-detection fix below.
+
+- **New (found in 1c): unpair detection doesn't work on Android 16 /
+  Samsung.** `BluetoothHidManager.handleBondStateChanged` relies on
+  ACTION_BOND_STATE_CHANGED, which this phone never delivers to the app.
+  So a PC unpaired outside the app isn't noticed until the next app start
+  (1a's startup cleanup) or until 5 reconnect tries fail. Fix idea: check
+  `device.bondState` before each reconnect try and stop if it's
+  BOND_NONE.
 
 - ~~**Empty state.**~~ Done (1b). When nothing is paired or connected, the app shows a
   "Connect to a computer" screen instead of a bare touchpad reading
@@ -58,7 +67,7 @@ done; see CHANGELOG.md. Left: 1c pairing wizard, 1d onboarding and hints.
 - ~~**Tappable status chip:**~~ Done (1b).
   - "Waiting for PC" opens Devices.
   - "Bluetooth is turned off" offers to turn Bluetooth on.
-- **Pairing wizard:**
+- ~~**Pairing wizard:**~~ Done (1c).
   - Make the phone discoverable, with a 2-minute countdown.
   - Show what the Windows "Add a device" dialog looks like.
   - Stress that the PC lists the phone's own Bluetooth name, not

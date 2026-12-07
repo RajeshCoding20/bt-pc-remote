@@ -5,6 +5,34 @@ tracked in [TODO.md](TODO.md).
 
 ---
 
+## 2026-12-07: Round 1, step 1c: pairing wizard
+
+- **Devices → "Pair a new PC"** opens a step-by-step wizard:
+  - What to open on the PC (Windows, Mac, Linux), then "Make phone
+    visible".
+  - A live 2:00 countdown and the phone's own Bluetooth name in big text,
+    with a note that "BT PC Remote" won't appear on the PC.
+  - A simple drawn sketch of the PC's "Add a device" list.
+  - A reminder to check the number matches on both screens and confirm on
+    both.
+  - It moves on by itself: "Paired… Connecting…", then "Connected to
+    <PC>". If the PC pairs but doesn't connect within 8 s, the phone asks
+    for the connection, and a Connect button appears.
+  - When the countdown ends, it offers "Make visible again".
+- The phone's name is shown only inside the wizard (agreed with the user).
+- **Finding:** on the test phone (S24 Ultra, Android 16),
+  ACTION_BOND_STATE_CHANGED is not delivered to this app at all. It's
+  missing from the broadcast's delivery list, although the receiver is
+  registered and BLUETOOTH_CONNECT is granted. The wizard therefore checks
+  the paired list every second instead.
+- **Tested with a real re-pair:** the PC and phone were unpaired on both
+  sides, then paired again using only the wizard. It reached "Connected"
+  by itself, with the PC connecting 3 s after the PIN was confirmed. Also
+  tested: the countdown, the expired state, and no false "connected" or
+  "paired" while the old PC stays connected.
+- **Not seen yet:** the "paired but not connected" path, because the PC
+  always connected by itself.
+
 ## 2026-12-07: Round 1, step 1b: Devices screen, tappable chip, empty state
 
 - **New Devices screen**, opened by tapping the status chip, from the

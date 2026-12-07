@@ -12,6 +12,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.btpcremote.hid.ConnectionState
 import com.btpcremote.hid.ErrorKind
 import com.btpcremote.ui.screens.DevicesScreen
+import com.btpcremote.ui.screens.PairingWizardScreen
 import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -92,9 +93,17 @@ fun AppScreen(viewModel: AppViewModel = viewModel()) {
     val currentRoute = backStackEntry?.destination?.route ?: AppDestination.Touchpad.route
     val selectedTabIndex = tabs.indexOfFirst { it.route == currentRoute }.coerceAtLeast(0)
     val useHamburgerNav = settings.navigationStyle == NavigationStyle.HAMBURGER
+    // Full screens reached from the chip / Settings rather than tabs: they
+    // get a back arrow and their own title, and hide the tab row.
+    val fullScreenTitle = when (currentRoute) {
+        DEVICES_ROUTE -> "Devices"
+        PAIR_ROUTE -> "Pair a new PC"
+        else -> null
+    }
     val onDevices = currentRoute == DEVICES_ROUTE
+    val onFullScreen = fullScreenTitle != null
     // Tabs that send input to the PC - where "not connected" matters.
-    val onControlTab = !onDevices && currentRoute != AppDestination.Settings.route
+    val onControlTab = !onFullScreen && currentRoute != AppDestination.Settings.route
 
     // ---- Connection: chip, "not connected" bar, empty state ----
     val context = LocalContext.current
@@ -186,7 +195,7 @@ fun AppScreen(viewModel: AppViewModel = viewModel()) {
                 Column(if (hideTopBarForIme) Modifier.statusBarsPadding() else Modifier) {
                     if (!hideTopBarForIme) TopAppBar(
                         navigationIcon = {
-                            if (onDevices) {
+                            if (onFullScreen) {
                                 IconButton(onClick = { navController.popBackStack() }) {
                                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                                 }
@@ -240,7 +249,7 @@ fun AppScreen(viewModel: AppViewModel = viewModel()) {
                         title = {
                             Text(
                                 when {
-                                    onDevices -> "Devices"
+                                    fullScreenTitle != null -> fullScreenTitle
                                     useHamburgerNav -> stringResource(tabs[selectedTabIndex].labelRes)
                                     else -> stringResource(R.string.app_name)
                                 },
@@ -269,7 +278,7 @@ fun AppScreen(viewModel: AppViewModel = viewModel()) {
                     if (!showEmptyState) notConnectedBar?.let { (text, action) ->
                         NotConnectedBar(text = text, actionLabel = action.first, onAction = action.second)
                     }
-                    if (!useHamburgerNav && !hideTabsForIme && !onDevices) {
+                    if (!useHamburgerNav && !hideTabsForIme && !onFullScreen) {
                         ScrollableTabRow(selectedTabIndex = selectedTabIndex) {
                             tabs.forEachIndexed { index, destination ->
                                 Tab(
@@ -306,7 +315,7 @@ fun AppScreen(viewModel: AppViewModel = viewModel()) {
                 // sitting right in the swipe-up-for-home strip. This pads the
                 // bar's actual content up above that inset instead.
                 Column(modifier = Modifier.navigationBarsPadding()) {
-                    if (mouseToggleRelevant && !showEmptyState && !onDevices) {
+                    if (mouseToggleRelevant && !showEmptyState && !onFullScreen) {
                         Row(
                             modifier = Modifier.padding(horizontal = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -401,7 +410,22 @@ fun AppScreen(viewModel: AppViewModel = viewModel()) {
                         onDisconnect = viewModel::disconnectDevice,
                         onForget = viewModel::forgetDevice,
                         onRefresh = viewModel::refreshBondedDevices,
+                        onPairNew = { navController.navigate(PAIR_ROUTE) { launchSingleTop = true } },
                         onRemoteEnabledChange = viewModel::setRemoteEnabled
+                    )
+                }
+                composable(PAIR_ROUTE) {
+                    PairingWizardScreen(
+                        connectionState = connectionState,
+                        onConnect = viewModel::connectToDevice,
+                        // Straight back to the controls, dropping Devices /
+                        // the wizard from the back stack.
+                        onDone = {
+                            navController.navigate(AppDestination.Touchpad.route) {
+                                popUpTo(AppDestination.Touchpad.route) { inclusive = false }
+                                launchSingleTop = true
+                            }
+                        }
                     )
                 }
                 composable(AppDestination.Settings.route) {
@@ -444,5 +468,8 @@ fun AppScreen(viewModel: AppViewModel = viewModel()) {
 
 /** Devices is a full screen reached from the chip / Settings, not a tab. */
 const val DEVICES_ROUTE = "devices"
+
+/** The pairing wizard, opened from Devices. */
+const val PAIR_ROUTE = "pair"
 
 private const val STATE_SETTLE_MS = 800L

@@ -1,16 +1,11 @@
 package com.btpcremote.ui.screens
 
-import android.Manifest
 import android.annotation.SuppressLint
-import android.app.Activity
-import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothClass
 import android.bluetooth.BluetoothDevice
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.provider.Settings
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -49,7 +44,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.btpcremote.BtPermissions
 import com.btpcremote.hid.ConnectionState
 import com.btpcremote.hid.deviceOrNull
 import com.btpcremote.ui.components.SettingsSectionHeader
@@ -76,6 +70,7 @@ fun DevicesScreen(
     onDisconnect: () -> Unit,
     onForget: (BluetoothDevice) -> Unit,
     onRefresh: () -> Unit,
+    onPairNew: () -> Unit,
     onRemoteEnabledChange: (Boolean) -> Unit
 ) {
     // Pairing happens outside the app (Android's Bluetooth settings or the
@@ -112,7 +107,7 @@ fun DevicesScreen(
 
         if (computers.isEmpty()) {
             Text(
-                "No PCs paired yet. Use \"Pair a new PC\" below.",
+                "No PCs paired yet. Tap \"Pair a new PC\" below.",
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
             )
@@ -160,7 +155,14 @@ fun DevicesScreen(
 
         HorizontalDivider(modifier = Modifier.padding(top = 8.dp))
         SettingsSectionHeader("Pair a new PC")
-        PairNewDeviceSection()
+        Text(
+            "Step by step: make this phone visible, pick it on the PC, confirm the number.",
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+        )
+        FilledTonalButton(onClick = onPairNew, modifier = Modifier.padding(horizontal = 16.dp)) {
+            Text("Pair a new PC")
+        }
 
         HorizontalDivider(modifier = Modifier.padding(top = 8.dp))
         SettingsSectionHeader("Advanced")
@@ -290,92 +292,6 @@ private fun DeviceRow(
     )
 }
 
-/**
- * Registering the HID Device profile does NOT make this phone show up in the
- * PC's "Add a device" scan - Android phones aren't discoverable by default.
- * This fires [BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE] (system consent
- * dialog) to make it visible for [DISCOVERABLE_DURATION_SECONDS].
- *
- * The PC's scan list shows the phone's own Bluetooth name, not "BT PC Remote".
- * (Step 1c's pairing wizard replaces this section.)
- */
-@SuppressLint("MissingPermission")
-@Composable
-private fun PairNewDeviceSection() {
-    var discoverableSecondsLeft by remember { mutableStateOf<Int?>(null) }
-    val discoverableLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        // For ACTION_REQUEST_DISCOVERABLE, resultCode IS the granted duration in
-        // seconds when the user accepts, or RESULT_CANCELED if they declined.
-        discoverableSecondsLeft =
-            result.resultCode.takeIf { it != Activity.RESULT_CANCELED }
-    }
-    val context = LocalContext.current
-    var advertiseDenied by remember { mutableStateOf(false) }
-
-    fun launchDiscoverable() {
-        val intent = Intent(BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE).putExtra(
-            BluetoothAdapter.EXTRA_DISCOVERABLE_DURATION,
-            DISCOVERABLE_DURATION_SECONDS
-        )
-        try {
-            discoverableLauncher.launch(intent)
-        } catch (e: SecurityException) {
-            advertiseDenied = true
-        } catch (e: ActivityNotFoundException) {
-            advertiseDenied = false
-        }
-    }
-
-    // ACTION_REQUEST_DISCOVERABLE requires BLUETOOTH_ADVERTISE on API 31+;
-    // ask for it first instead of firing the intent without it.
-    val advertisePermissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        advertiseDenied = !granted
-        if (granted) launchDiscoverable()
-    }
-
-    Column {
-        Text(
-            "Makes this phone visible for 2 minutes. On the PC, open \"Add a device\" " +
-                "and pick your phone's own Bluetooth name (not \"BT PC Remote\").",
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-        )
-        FilledTonalButton(
-            onClick = {
-                if (BtPermissions.hasAdvertise(context)) {
-                    launchDiscoverable()
-                } else {
-                    advertisePermissionLauncher.launch(Manifest.permission.BLUETOOTH_ADVERTISE)
-                }
-            },
-            modifier = Modifier.padding(horizontal = 16.dp)
-        ) {
-            Text("Make phone discoverable")
-        }
-        if (advertiseDenied) {
-            Text(
-                "Pairing needs the \"Nearby devices\" permission - allow it in this app's system settings.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-            )
-        }
-        discoverableSecondsLeft?.let { seconds ->
-            Text(
-                "Discoverable for $seconds seconds - open \"Add a device\" on the PC now.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-            )
-        }
-    }
-}
-
-private const val DISCOVERABLE_DURATION_SECONDS = 120
 
 // Small start padding so the first button's label lines up with the text above.
 private val ROW_BUTTON_PADDING = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
