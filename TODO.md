@@ -102,7 +102,13 @@ Plan agreed 2026-12-07: layouts US, UK, German, French, Spanish, Italian,
 US-International; composed accents included; temporary Windows layouts
 allowed for testing (remove afterwards). 2a (tables, AltGr, dead keys)
 and 2b (setting; Send Text, Keyboard tab and shortcuts use it) done.
-Next: 2c (typing every character on each Windows layout).
+2c (every character checked on real Windows layouts) done 2026-12-08;
+Round 2 is complete. To re-check after changing a table: add a
+debug-only broadcast hook to type exact text (adb `input text` can't
+send non-ASCII), dump each layout's typeable characters, add the
+Windows layouts, run, compare, then remove the hook and the layouts.
+- Not checked: macOS and Linux layouts (only Windows was tested); the
+  layout row on the wizard's last step (needs a fresh pairing).
 - Later: the power menu's U/R/I letters depend on the Windows display
   language, not the layout (e.g. German Windows uses other letters).
 

@@ -76,7 +76,8 @@ object KeyboardLayouts {
         altGrLetter('d', 'ð', 'Ð'); altGrLetter('l', 'ø', 'Ø'); altGrLetter('z', 'æ', 'Æ')
         altGrLetter('c', '©', '¢'); altGrLetter('n', 'ñ', 'Ñ'); altGrLetter('m', 'µ')
         compose('\'', "aeiouy")
-        compose('"', "aeiouy")
+        // Windows gives ÿ but not Ÿ here (" then Y types "Y) - checked on a real PC.
+        compose('"', "aeiouy", capitals = "AEIOU")
         compose('`', "aeiou")
         compose('^', "aeiou")
         compose('~', "aon")
@@ -140,7 +141,8 @@ object KeyboardLayouts {
         key(ISO_EXTRA, '<', '>')
         altGrLetter('e', '€')
         compose('^', "aeiou")
-        compose('¨', "aeiouy")
+        // Windows gives ÿ but not Ÿ here (¨ then Y types ¨Y) - checked on a real PC.
+        compose('¨', "aeiouy", capitals = "AEIOU")
         compose('`', "aeiou")
         compose('~', "aon")
     }.build()

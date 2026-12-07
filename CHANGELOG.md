@@ -5,6 +5,30 @@ tracked in [TODO.md](TODO.md).
 
 ---
 
+## 2026-12-08: Round 2, step 2c: checked on real Windows layouts
+
+- **How:**
+  - Each of the six non-US layouts was added to Windows temporarily.
+  - A debug-only test hook (not committed) typed every character the
+    app offers for that layout from the phone into a test window on the
+    PC, and the result was compared character by character.
+- **Result:** US, UK, German, Spanish and Italian matched exactly on the
+  first run.
+- **Fixed:** French and US-International each had one miss, Ÿ (capital
+  Y with diaeresis). Windows doesn't combine the dead key with capital
+  Y on those layouts and types `¨Y` / `"Y` instead. Ÿ is now left out
+  there, so the app warns about it instead of mistyping it (lowercase ÿ
+  still works). After the fix, all 7 layouts matched exactly (94–185
+  characters each). New unit test; 14 in total, all passing.
+- **Shortcuts on the real PC:**
+  - Ctrl+Z (Undo) worked on German and on French, where Z is in a
+    different place than on US.
+  - French Ctrl+Y correctly did nothing.
+  - Ctrl+A couldn't be checked: the test window ignores it even on US.
+- **Afterwards:** the test layouts were removed, so the PC is back to
+  its own keyboard list. The test hook was deleted and the phone's
+  setting was put back to US.
+
 ## 2026-12-07: Round 2, step 2b: PC keyboard layout setting
 
 - **Settings → "PC keyboard layout"**, with a picker for US, UK, German,

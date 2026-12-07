@@ -48,6 +48,15 @@ class PcKeyboardTest {
     }
 
     @Test
+    fun `capital Y with diaeresis is not offered where Windows can't compose it`() {
+        // Found on a real PC: French ¨+Y and US-International "+Y type two characters.
+        for (layout in listOf(KeyboardLayouts.FRENCH, KeyboardLayouts.US_INTERNATIONAL)) {
+            assertEquals(null, layout.strokesFor('Ÿ'))
+            assertEquals(2, layout.strokesFor('ÿ')?.size)
+        }
+    }
+
+    @Test
     fun `conversion result names its layout`() {
         assertEquals("German", KeyboardLayouts.GERMAN.convert("a").layoutName)
     }

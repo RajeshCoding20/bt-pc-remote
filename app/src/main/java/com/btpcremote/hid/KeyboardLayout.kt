@@ -55,7 +55,9 @@ class KeyboardLayout private constructor(
         private class Entry(val char: Char, val stroke: KeyStroke, val dead: Boolean)
 
         private val entries = mutableListOf<Entry>()
-        private val composeRules = mutableListOf<Pair<Char, String>>()
+        private class ComposeRule(val deadChar: Char, val letters: String, val capitals: String)
+
+        private val composeRules = mutableListOf<ComposeRule>()
 
         /**
          * One physical key, by its HID usage id, with what it types plain,
@@ -98,9 +100,13 @@ class KeyboardLayout private constructor(
             shiftAltGr?.let { entries += Entry(it, KeyStroke(u, shift = true, altGr = true), false) }
         }
 
-        /** Dead key [deadChar] followed by each letter of [letters] (and its capital) makes an accented letter. */
-        fun compose(deadChar: Char, letters: String) {
-            composeRules += deadChar to letters
+        /**
+         * Dead key [deadChar] followed by each letter of [letters] makes an
+         * accented letter; [capitals] are the capitals it works for (all of
+         * them unless Windows leaves one out, as with Ÿ on some layouts).
+         */
+        fun compose(deadChar: Char, letters: String, capitals: String = letters.uppercase()) {
+            composeRules += ComposeRule(deadChar, letters, capitals)
         }
 
         fun build(): KeyboardLayout {
@@ -123,12 +129,13 @@ class KeyboardLayout private constructor(
             for ((c, stroke) in deadStrokes) strokes.putIfAbsent(c, listOf(stroke, space))
 
             // Accented letters with no key of their own: dead key + letter.
-            for ((deadChar, letters) in composeRules) {
+            for (rule in composeRules) {
+                val deadChar = rule.deadChar
                 val deadStroke = requireNotNull(deadStrokes[deadChar]) {
                     "$id: compose('$deadChar') but '$deadChar' isn't a dead key"
                 }
                 val mark = requireNotNull(COMBINING_MARKS[deadChar]) { "$id: no combining mark for '$deadChar'" }
-                for (letter in letters + letters.uppercase()) {
+                for (letter in rule.letters + rule.capitals) {
                     val letterStroke = strokes[letter]?.singleOrNull() ?: continue
                     val composed = Normalizer.normalize("$letter$mark", Normalizer.Form.NFC)
                     if (composed.length != 1) continue
