@@ -5,6 +5,31 @@ tracked in [TODO.md](TODO.md).
 
 ---
 
+## 2026-12-08: Round 3: mini touchpad label, Jiggler moved to System
+
+- **"Keep mouse active" is now "Show mini touchpad"**, which is what it
+  does. It's only offered on Keyboard and Send Text, and the whole row
+  toggles it (before, only the switch itself responded). Shortcuts, Media,
+  System and Present no longer show it: they're one-tap buttons with
+  nothing to point at.
+- **The Jiggler switch moved from Touchpad to the top of the System
+  tab,** under "Keep PC awake". It sits above the "Windows only" group
+  because it works on any PC. The touchpad gets the freed space.
+- **Settings:** "Touchpad & mouse" is renamed "Mouse & Jiggler"; the
+  Jiggler interval stays there.
+- **CLAUDE.md:** the feature list now matches.
+- **Tested on the phone:**
+  - Each tab shows only what it should: the mini-touchpad switch on
+    Keyboard and Send Text, the Jiggler on System, neither elsewhere.
+  - Turning the Jiggler on from System: the notification showed
+    "Jiggler on" with its Stop button, and the PC cursor moved.
+  - Tapping Stop jiggler in the notification turned the System switch
+    off and removed the button.
+  - The mini touchpad opens on Keyboard; the Settings heading shows the
+    new name.
+  - Tapping the words "Show mini touchpad" opens and closes the strip on
+    both Keyboard and Send Text.
+
 ## 2026-12-08: Round 2, step 2c: checked on real Windows layouts
 
 - **How:**

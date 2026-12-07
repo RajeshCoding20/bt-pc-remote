@@ -38,7 +38,7 @@ import androidx.compose.ui.unit.dp
 
 /*
  * Shared Material 3 rows for settings-style screens (Settings, and the
- * Touchpad tab's Jiggler toggle). Built on ListItem so the trailing control
+ * System tab's Jiggler toggle). Built on ListItem so the trailing control
  * always gets its own measured slot: the old hand-rolled Row(SpaceBetween)
  * layouts gave the text column no weight, so long descriptions pushed the
  * Switch past the screen edge.

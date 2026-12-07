@@ -76,8 +76,10 @@ fun SettingsScreen(
 
         HorizontalDivider(modifier = Modifier.padding(top = 8.dp))
 
-        // ---- Touchpad & mouse ----
-        SettingsSectionHeader("Touchpad & mouse")
+        // ---- Mouse & Jiggler ----
+        // The Jiggler switch is on the System tab; its interval stays here
+        // with the other mouse settings.
+        SettingsSectionHeader("Mouse & Jiggler")
         SliderListItem(
             title = "Mouse speed",
             value = settings.mouseSpeed,

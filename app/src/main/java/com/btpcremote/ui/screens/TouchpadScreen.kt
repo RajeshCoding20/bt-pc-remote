@@ -28,7 +28,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import com.btpcremote.hid.HidBridge
-import com.btpcremote.ui.components.SwitchListItem
 import com.btpcremote.hid.MouseButtons
 import com.btpcremote.ui.touch.MotionAccumulator
 
@@ -38,24 +37,15 @@ import com.btpcremote.ui.touch.MotionAccumulator
 @Composable
 fun TouchpadScreen(
     mouseSpeed: Float,
-    scrollSpeed: Float,
-    jigglerEnabled: Boolean,
-    onJigglerEnabledChange: (Boolean) -> Unit
+    scrollSpeed: Float
 ) {
-    // No horizontal padding on the Column itself: the Jiggler ListItem brings
-    // its own 16dp inset, the pad and button rows below add theirs.
+    // The Jiggler used to be the first row here; it's a keep-PC-awake
+    // utility, not touchpad input, so it moved to the System tab.
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(bottom = 16.dp)
+            .padding(top = 16.dp, bottom = 16.dp)
     ) {
-        SwitchListItem(
-            title = "Jiggler",
-            description = "Nudges the mouse every few seconds to keep the PC from sleeping",
-            checked = jigglerEnabled,
-            onCheckedChange = onJigglerEnabledChange
-        )
-
         Row(
             modifier = Modifier
                 .weight(1f)

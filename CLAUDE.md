@@ -38,16 +38,18 @@ scratch**, not a fork or reuse of that codebase.
   not part of this build.
 
 ### 3. Feature tabs
-- **Touchpad**: cursor move, scroll strip, left/right click, Jiggler (keeps the
-  PC awake; runs in the service), quick-keys bar
-- **Keyboard**: full keyboard for typing directly
+- **Touchpad**: cursor move, scroll strip, left/right click, quick-keys bar
+- **Keyboard**: full keyboard for typing directly; "Show mini touchpad"
+  switch (also on Send Text) for moving/clicking without leaving the tab
 - **Shortcuts**: user-defined custom key combinations, saved
 - **Media controls**: play/pause, volume, next/previous track
-- **System Control**: lock, sleep, restart, shutdown — Windows only for now
+- **System Control**: Jiggler at the top (keeps the PC awake; runs in the
+  service, works on any PC; the notification's Stop button turns it off),
+  then lock, sleep, restart, shutdown — Windows only for now
 - **Presentation mode**: next/prev slide, pointer control
 - **Send Text**: see section 2
-- **Settings**: mouse speed, scroll speed, Send Text options, Jiggler interval,
-  appearance, saved/paired devices
+- **Settings**: PC keyboard layout, mouse speed, scroll speed, Jiggler
+  interval, Send Text options, appearance, saved/paired devices
 
 ### 4. Platform compatibility
 - Touchpad, Keyboard, Send Text, Shortcuts, Media, Presentation: Windows, macOS, Linux

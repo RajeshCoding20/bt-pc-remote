@@ -54,7 +54,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -201,14 +203,12 @@ fun AppScreen(viewModel: AppViewModel = viewModel()) {
     val imeVisible = WindowInsets.isImeVisible
     var menuExpanded by remember { mutableStateOf(false) }
 
-    // The mini touchpad only makes sense where you'd otherwise have to leave
-    // the tab to move the cursor - not on Touchpad itself (already is one),
-    // not on Settings (nothing there to reach for while typing/clicking), and
-    // not on Send Text, which now renders its own copy of this toggle inline
-    // (see SendTextScreen) so it can order it beside the speed toggle.
-    val mouseToggleRelevant = currentRoute != AppDestination.Touchpad.route &&
-        currentRoute != AppDestination.Settings.route &&
-        currentRoute != AppDestination.SendText.route
+    // "Show mini touchpad" only where you type and then need to move or
+    // click without leaving the tab: Keyboard (here, in the bottom bar) and
+    // Send Text (which renders its own copy inline, beside the speed
+    // toggle). Not on Touchpad (already one), and not on Shortcuts, Media,
+    // System, Present or Settings - one-tap buttons, nothing to point at.
+    val mouseToggleRelevant = currentRoute == AppDestination.Keyboard.route
     // The shared quick-key row (Esc/Tab/Enter/arrows/Ctrl combos) only earns
     // its place on tabs where you're actively typing/dragging and would
     // otherwise have to switch to the Keyboard tab for it - which now means
@@ -384,13 +384,21 @@ fun AppScreen(viewModel: AppViewModel = viewModel()) {
                 // bar's actual content up above that inset instead.
                 Column(modifier = Modifier.navigationBarsPadding()) {
                     if (mouseToggleRelevant && !showEmptyState && !onFullScreen) {
+                        // The whole row (switch + words) toggles, not just the switch.
                         Row(
-                            modifier = Modifier.padding(horizontal = 12.dp),
+                            modifier = Modifier
+                                .toggleable(
+                                    value = mouseOverlayEnabled,
+                                    role = Role.Switch,
+                                    onValueChange = { mouseOverlayEnabled = it }
+                                )
+                                .padding(horizontal = 12.dp, vertical = 4.dp)
+                                .padding(end = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Switch(checked = mouseOverlayEnabled, onCheckedChange = { mouseOverlayEnabled = it })
-                            Text("Keep mouse active", style = MaterialTheme.typography.bodyMedium)
+                            Switch(checked = mouseOverlayEnabled, onCheckedChange = null)
+                            Text("Show mini touchpad", style = MaterialTheme.typography.bodyMedium)
                         }
                         if (mouseOverlayEnabled) {
                             MiniTouchpadStrip(mouseSpeed = settings.mouseSpeed)
@@ -421,9 +429,7 @@ fun AppScreen(viewModel: AppViewModel = viewModel()) {
                 composable(AppDestination.Touchpad.route) {
                     TouchpadScreen(
                         mouseSpeed = settings.mouseSpeed,
-                        scrollSpeed = settings.scrollSpeed,
-                        jigglerEnabled = jigglerEnabled,
-                        onJigglerEnabledChange = viewModel::setJigglerEnabled
+                        scrollSpeed = settings.scrollSpeed
                     )
                 }
                 composable(AppDestination.Keyboard.route) { KeyboardScreen() }
@@ -462,6 +468,8 @@ fun AppScreen(viewModel: AppViewModel = viewModel()) {
                 composable(AppDestination.Media.route) { MediaScreen() }
                 composable(AppDestination.System.route) {
                     SystemControlScreen(
+                        jigglerEnabled = jigglerEnabled,
+                        onJigglerEnabledChange = viewModel::setJigglerEnabled,
                         onShutdown = viewModel::sendShutdown,
                         onRestart = viewModel::sendRestart,
                         onSignOut = viewModel::sendSignOut

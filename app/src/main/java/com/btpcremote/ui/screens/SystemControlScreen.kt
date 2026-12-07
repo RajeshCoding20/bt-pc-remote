@@ -23,6 +23,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -32,6 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.launch
+import com.btpcremote.ui.components.SwitchListItem
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -69,7 +71,13 @@ import com.btpcremote.hid.SystemControlCodes
  * on the PC.
  */
 @Composable
-fun SystemControlScreen(onShutdown: () -> Unit, onRestart: () -> Unit, onSignOut: () -> Unit) {
+fun SystemControlScreen(
+    jigglerEnabled: Boolean,
+    onJigglerEnabledChange: (Boolean) -> Unit,
+    onShutdown: () -> Unit,
+    onRestart: () -> Unit,
+    onSignOut: () -> Unit
+) {
     var pendingAction by remember { mutableStateOf<PendingAction?>(null) }
     var showInfo by remember { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
@@ -86,6 +94,24 @@ fun SystemControlScreen(onShutdown: () -> Unit, onRestart: () -> Unit, onSignOut
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        // Keep PC awake: a PC-level utility, not touchpad input, so it lives
+        // here. It works on Windows, macOS and Linux (it's only a mouse
+        // nudge), so it sits above, and apart from, the Windows-only group.
+        // Runs in the service; the notification's Stop button turns it off
+        // there and this switch follows the same state.
+        Text("Keep PC awake", style = MaterialTheme.typography.titleMedium)
+        OutlinedCard(modifier = Modifier.fillMaxWidth()) {
+            SwitchListItem(
+                title = "Jiggler",
+                description = "Nudges the mouse every few seconds to keep the PC from sleeping. " +
+                    "Works on any PC.",
+                checked = jigglerEnabled,
+                onCheckedChange = onJigglerEnabledChange
+            )
+        }
+
+        HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+
         // Just the essential label on screen; the how-it-works details live
         // behind the info button so the page isn't a wall of text.
         Row(verticalAlignment = Alignment.CenterVertically) {

@@ -36,7 +36,7 @@ data class AppSettings(
     val autoClearAfterSend: Boolean = false,
     /** Send Text clears the box every this-many sends when [autoClearAfterSend] is on; 1 = every send ("once"). */
     val autoClearSendInterval: Int = 1,
-    /** Touchpad Jiggler: seconds between each tiny nudge while it's switched on. */
+    /** Jiggler (System tab): seconds between each tiny nudge while it's switched on. */
     val jigglerIntervalSeconds: Int = 30,
     /** Send Text: which erase behavior (if any) fires once before typing begins - see [EraseMode]. */
     val eraseMode: EraseMode = EraseMode.OFF,

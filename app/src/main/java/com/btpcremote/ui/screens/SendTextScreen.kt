@@ -37,7 +37,9 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
@@ -61,10 +63,10 @@ import kotlin.math.roundToInt
  * compact icon-only edit shortcuts (Select All/Cut/Copy/Paste/Backspace/Undo/
  * Redo - swipeable if they don't all fit), the auto-clear progress caption
  * (only while that Setting is on) beside a local-only "Clear box" button,
- * then the typing-speed toggle beside "Keep mouse active" on the same row,
+ * then the typing-speed toggle beside "Show mini touchpad" on the same row,
  * then Send/Stop last. This tab renders that shortcuts row and mouse toggle
  * itself now, rather than through [com.btpcremote.ui.AppScreen]'s
- * shared bottomBar (every other tab still gets those from there) - the
+ * shared bottomBar (Keyboard still gets the toggle from there) - the
  * ordering above only makes sense scoped to this screen's own layout. There
  * used to be a separate "Done" button here too, but it only cleared focus
  * and hid the keyboard - exactly what Send already does, and what tapping
@@ -188,9 +190,18 @@ fun SendTextScreen(
                                     style = MaterialTheme.typography.bodyMedium
                                 )
                             }
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Switch(checked = mouseOverlayEnabled, onCheckedChange = onMouseOverlayEnabledChange)
-                                Text("Keep mouse active", style = MaterialTheme.typography.bodyMedium)
+                            // Whole row toggles (switch + words), not just the switch.
+                            Row(
+                                modifier = Modifier.toggleable(
+                                    value = mouseOverlayEnabled,
+                                    role = Role.Switch,
+                                    onValueChange = onMouseOverlayEnabledChange
+                                ),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Switch(checked = mouseOverlayEnabled, onCheckedChange = null)
+                                Text("Show mini touchpad", style = MaterialTheme.typography.bodyMedium)
                             }
                         }
                         if (customSpeedEnabled) {
