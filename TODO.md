@@ -167,7 +167,7 @@ were not built.
   - Optionally, the phone's volume keys control the PC on this tab.
   - Shrink or remove the disc art.
   - Add Stop, seek ±10 s and fullscreen (F).
-- **Present:**
+- ~~**Present:**~~ Done in step 5d (see CHANGELOG.md).
   - Huge Prev/Next buttons, and the phone's volume keys as prev/next.
   - Start slideshow (F5 / Shift+F5).
   - Black screen (B) and white screen (W).

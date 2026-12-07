@@ -52,7 +52,7 @@ class MainActivity : ComponentActivity() {
         // follows its own press's result; if the tab changes in between,
         // only that one release is judged by the old result, which is
         // harmless (the volume changes on the press, not the release).
-        if (event.action == KeyEvent.ACTION_DOWN) PhoneVolumeKeys.lastPressTaken = handler(up)
+        if (event.action == KeyEvent.ACTION_DOWN) PhoneVolumeKeys.lastPressTaken = handler(up, event.repeatCount > 0)
         return PhoneVolumeKeys.lastPressTaken || super.dispatchKeyEvent(event)
     }
 

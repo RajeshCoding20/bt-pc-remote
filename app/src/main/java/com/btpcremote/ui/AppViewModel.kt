@@ -318,6 +318,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { settingsRepository.setPhoneVolumeKeysOnMedia(enabled) }
     }
 
+    fun setPhoneVolumeKeysOnPresent(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setPhoneVolumeKeysOnPresent(enabled) }
+    }
+
     fun setAutoScrollAmount(value: Int) {
         viewModelScope.launch { settingsRepository.setAutoScrollAmount(value) }
     }

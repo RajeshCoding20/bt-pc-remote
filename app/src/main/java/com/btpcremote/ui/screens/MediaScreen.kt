@@ -91,7 +91,7 @@ fun MediaScreen(
 ) {
     var isPlaying by remember { mutableStateOf(false) }
 
-    CapturePhoneVolumeKeys(enabled = phoneVolumeKeys) { up ->
+    CapturePhoneVolumeKeys(enabled = phoneVolumeKeys) { up, _ ->
         if (!HidBridge.connectionState.value.isUsable()) return@CapturePhoneVolumeKeys false
         media(if (up) ConsumerControlCodes.VOLUME_INCREMENT else ConsumerControlCodes.VOLUME_DECREMENT)
         true

@@ -5,6 +5,40 @@ tracked in [TODO.md](TODO.md).
 
 ---
 
+## 2026-12-08: Round 5, step 5d: Present tab
+
+- **Huge Previous / Next buttons** (Page Up / Page Down, which PowerPoint,
+  Google Slides and PDF viewers understand). Next is the bigger one.
+- **Start slideshow (F5)** and **From this slide (Shift+F5)**.
+- **Black (B)** and **White (W)** blank the screen (press again to come
+  back), and **End (Esc)** stops the slideshow.
+- **Phone volume buttons turn slides** while this tab is open (a switch on
+  the tab, on by default): up = next, down = previous. Holding a button
+  turns one slide, not many. The phone's own volume doesn't change.
+- **Laser pointer while moving** (a switch, off by default): PowerPoint's
+  laser pointer shows while your finger is on the pointer pad (Ctrl+L),
+  and the normal arrow comes back when you lift it (Ctrl+A). Only for a
+  running PowerPoint slideshow; elsewhere those keys do other things.
+  The arrow is also put back if the drag is cut off (e.g. leaving the tab
+  mid-drag).
+- **Elapsed time clock.** Starts with Start slideshow (if connected), pauses with End,
+  has its own start/pause and reset, and keeps counting if you visit
+  another tab.
+- **The phone's screen stays on** while the Present tab is open.
+- **"Pointer surface" is now "Move mouse pointer"**, and it moves at the
+  same speed as the Touchpad tab (it used to move one pixel per pixel).
+- **Removed** Win+D, Alt+Tab and "Pause/Resume" (which was really the B
+  key). Win+D comes back on the System tab as "Show desktop" in step 5e.
+- **Tested on the phone and PC** with a key logger: F5, Shift+F5, Page Up,
+  Page Down, B, W, Esc; volume up gave Page Down and volume down Page Up,
+  a long press only one, and the phone's volume stayed the same; a drag
+  with the laser on sent Ctrl+L, then Ctrl+A on lift; the clock started
+  with F5, paused with End, kept counting on another tab and reset; the
+  screen-on hold was there on Present and gone on System. Checked at
+  normal and 2x font size. Not tried in real PowerPoint. Leaving the tab
+  in the middle of a laser drag couldn't be simulated with adb (it can't
+  hold one finger down and tap elsewhere); that path is covered in code.
+
 ## 2026-12-08: Round 5, step 5c: Media tab
 
 - **Big Vol − / Vol + buttons**, with Mute between them. Hold one to keep

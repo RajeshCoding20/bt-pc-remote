@@ -496,7 +496,13 @@ fun AppScreen(viewModel: AppViewModel = viewModel()) {
                         onSignOut = viewModel::sendSignOut
                     )
                 }
-                composable(AppDestination.Presentation.route) { PresentationScreen() }
+                composable(AppDestination.Presentation.route) {
+                    PresentationScreen(
+                        mouseSpeed = settings.mouseSpeed,
+                        phoneVolumeKeys = settings.phoneVolumeKeysOnPresent,
+                        onPhoneVolumeKeysChange = viewModel::setPhoneVolumeKeysOnPresent
+                    )
+                }
                 composable(DEVICES_ROUTE) {
                     DevicesScreen(
                         connectionState = connectionState,

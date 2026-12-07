@@ -12,9 +12,12 @@ import androidx.compose.runtime.rememberUpdatedState
  * tab is on screen at a time, so one handler is enough.
  */
 object PhoneVolumeKeys {
-    /** Called with true for volume up, false for down. Null: the buttons work as normal. */
+    /**
+     * Called with true for volume up, false for down, and whether this is a
+     * held button's automatic repeat. Null: the buttons work as normal.
+     */
     @Volatile
-    var handler: ((up: Boolean) -> Boolean)? = null
+    var handler: ((up: Boolean, repeat: Boolean) -> Boolean)? = null
 
     /** Whether the last press was used, so its release is swallowed too. */
     @Volatile
@@ -28,11 +31,11 @@ object PhoneVolumeKeys {
  * Released when the tab is left, so other tabs keep normal volume buttons.
  */
 @Composable
-fun CapturePhoneVolumeKeys(enabled: Boolean, onKey: (up: Boolean) -> Boolean) {
+fun CapturePhoneVolumeKeys(enabled: Boolean, onKey: (up: Boolean, repeat: Boolean) -> Boolean) {
     val currentOnKey by rememberUpdatedState(onKey)
     DisposableEffect(enabled) {
         if (!enabled) return@DisposableEffect onDispose { }
-        val h: (Boolean) -> Boolean = { up -> currentOnKey(up) }
+        val h: (Boolean, Boolean) -> Boolean = { up, repeat -> currentOnKey(up, repeat) }
         PhoneVolumeKeys.handler = h
         onDispose { if (PhoneVolumeKeys.handler === h) PhoneVolumeKeys.handler = null }
     }
