@@ -178,8 +178,8 @@ object RemoteSession {
             _sendFailure.value = "Not connected to a PC - nothing was sent."
             return
         }
-        val total = result.keystrokes.size
-        Log.i(TAG, "sendText: starting, $total keystrokes")
+        val total = result.typeableCount
+        Log.i(TAG, "sendText: starting, $total characters")
         sendJob = serviceScope.launch {
             _isSending.value = true
             _progress.value = SendProgress(0, total)
@@ -210,15 +210,24 @@ object RemoteSession {
                     while (_isPaused.value) {
                         delay(PAUSE_POLL_INTERVAL_MS)
                     }
-                    val baseStroke = KeyCharMap.keystrokeFor(c) ?: continue
+                    // One character can be several keystrokes (a dead key then
+                    // a letter, or a dead key then Space) - see KeyboardLayout.
+                    val baseStrokes = KeyCharMap.strokesFor(c) ?: continue
                     // Plain Enter submits most chat boxes; Shift+Enter adds a line break (opt-in).
-                    val stroke = if (c == '\n' && s.newlineAsShiftEnter) baseStroke.copy(shift = true) else baseStroke
+                    val strokes = if (c == '\n' && s.newlineAsShiftEnter) {
+                        listOf(KeyStroke(HidKeyCodes.KEY_ENTER, shift = true))
+                    } else {
+                        baseStrokes
+                    }
                     if (!HidBridge.connectionState.value.isUsable()) {
                         _sendFailure.value = "Connection lost - stopped after $typedCount of " +
                             "$total characters. The rest was NOT sent."
                         return@launch
                     }
-                    HidBridge.typeKeystroke(stroke)
+                    strokes.forEachIndexed { i, stroke ->
+                        if (i > 0) delay(KEY_SEND_GAP_MS)
+                        HidBridge.typeKeystroke(stroke)
+                    }
                     typedCount++
                     _progress.value = SendProgress(typedCount, total)
                     delay(charGapMs)

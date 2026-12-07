@@ -5,6 +5,31 @@ tracked in [TODO.md](TODO.md).
 
 ---
 
+## 2026-12-07: Round 2, step 2a: keyboard layout tables
+
+- **Seven PC keyboard layouts as tables:** US, UK, German, French,
+  Spanish, Italian and US-International (`hid/KeyboardLayouts.kt`),
+  written from the published Windows layouts.
+- **AltGr support:** a keystroke can now hold AltGr (sent as Right Alt),
+  as well as Shift. Many layouts need it, e.g. German @ is AltGr+Q.
+- **Dead keys:** a dead key typed on its own (German ^, US-International ')
+  is sent as the dead key then Space, so it doesn't swallow the next
+  letter.
+- **Accented letters:** letters with their own key use it (ü on German, é
+  on French). Others are composed from dead key + letter (ê on French, á
+  on Spanish). What a layout can't type is still reported, never mistyped.
+- The app still uses US everywhere until step 2b adds the setting.
+- **First unit tests in the project** (`KeyboardLayoutsTest`, 8 tests,
+  all passing):
+  - US is unchanged.
+  - Every layout types all printable ASCII, except Italian's missing
+    ` and ~.
+  - No two characters share a key.
+  - Dead-key and accent sequences are right.
+- **Tested on the phone:** Send Text typed all 94 printable ASCII
+  characters into a capture window on the PC (US layout), and they
+  arrived exactly as sent.
+
 ## 2026-12-07: Round 1 emulator check (Android 9, 11, 17)
 
 - **Android 11 (API 30):** Bluetooth is granted at install, so the

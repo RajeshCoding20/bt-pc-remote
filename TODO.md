@@ -98,6 +98,12 @@ emulator check is done (Android 9, 11, 17). Round 1 is complete.
 
 ## Round 2: PC keyboard layout
 
+Plan agreed 2026-12-07: layouts US, UK, German, French, Spanish, Italian,
+US-International; composed accents included; temporary Windows layouts
+allowed for testing (remove afterwards). 2a (tables, AltGr, dead keys)
+done. Next: 2b (setting, Send Text/Keyboard/shortcuts use it), then 2c
+(typing every character on each Windows layout).
+
 - Add a setting for the PC's keyboard layout (US, UK, DE, FR, …). Send Text
   and Keyboard currently assume US, so @ " # £ and similar come out wrong
   on other layouts. That silently corrupts what Send Text types.

@@ -59,10 +59,9 @@ object HidBridge {
         manager?.sendMouseReport(buttons, dx, dy, wheel)
     }
 
-    /** Sends one character (as Shift-down?, key-down, key-up[, Shift-up]) then releases all keys. */
+    /** Sends one keystroke (key down with its Shift/AltGr held) then releases all keys. */
     fun typeKeystroke(stroke: KeyStroke) {
-        val modifiers: Byte = if (stroke.shift) HidKeyCodes.MOD_LEFT_SHIFT else 0
-        sendKeyboardReport(modifiers, byteArrayOf(stroke.usageId))
+        sendKeyboardReport(stroke.modifiers, byteArrayOf(stroke.usageId))
         releaseAllKeys()
     }
 

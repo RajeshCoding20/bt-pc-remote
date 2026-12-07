@@ -81,7 +81,7 @@ fun KeyboardScreen() {
             HidBridge.typeKeystroke(KeyStroke(HidKeyCodes.KEY_BACKSPACE, shift = false))
         }
         for (c in to.substring(commonPrefixLength)) {
-            KeyCharMap.keystrokeFor(c)?.let { HidBridge.typeKeystroke(it) }
+            KeyCharMap.strokesFor(c)?.forEach { HidBridge.typeKeystroke(it) }
         }
     }
 
@@ -97,7 +97,7 @@ fun KeyboardScreen() {
     // stays up for as long as box and PC actually differ - it used to vanish
     // on the very next keystroke while the emoji was still sitting there.
     val skippedChars = remember(fieldValue.text) {
-        fieldValue.text.filter { KeyCharMap.keystrokeFor(it) == null }
+        fieldValue.text.filter { KeyCharMap.strokesFor(it) == null }
     }
 
     // Scrollable, so on a short screen (landscape, large font) the key
@@ -176,4 +176,4 @@ fun KeyboardScreen() {
 }
 
 /** The part of this text the PC actually receives: only characters with a HID keystroke. */
-private fun String.typeableOnly(): String = filter { KeyCharMap.keystrokeFor(it) != null }
+private fun String.typeableOnly(): String = filter { KeyCharMap.strokesFor(it) != null }
