@@ -1,12 +1,14 @@
 package com.btpcremote
 
 import android.os.Bundle
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import com.btpcremote.ui.AppScreen
 import com.btpcremote.ui.AppViewModel
+import com.btpcremote.ui.PhoneVolumeKeys
 import com.btpcremote.ui.theme.BtPcRemoteTheme
 
 /**
@@ -32,6 +34,26 @@ class MainActivity : ComponentActivity() {
                 AppScreen(viewModel)
             }
         }
+    }
+
+    // The phone's volume buttons go to the open tab when it asks for them
+    // (Media: PC volume). A press the tab takes is swallowed, release
+    // included, so the phone's own volume doesn't change too; holding the
+    // button repeats through the system's own key repeat.
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val up = when (event.keyCode) {
+            KeyEvent.KEYCODE_VOLUME_UP -> true
+            KeyEvent.KEYCODE_VOLUME_DOWN -> false
+            else -> return super.dispatchKeyEvent(event)
+        }
+        val handler = PhoneVolumeKeys.handler ?: return super.dispatchKeyEvent(event)
+        // A press the tab didn't take (e.g. not connected) changes the
+        // phone's volume as usual, and so does its release. A release
+        // follows its own press's result; if the tab changes in between,
+        // only that one release is judged by the old result, which is
+        // harmless (the volume changes on the press, not the release).
+        if (event.action == KeyEvent.ACTION_DOWN) PhoneVolumeKeys.lastPressTaken = handler(up)
+        return PhoneVolumeKeys.lastPressTaken || super.dispatchKeyEvent(event)
     }
 
     override fun onResume() {

@@ -5,6 +5,31 @@ tracked in [TODO.md](TODO.md).
 
 ---
 
+## 2026-12-08: Round 5, step 5c: Media tab
+
+- **Big Vol − / Vol + buttons**, with Mute between them. Hold one to keep
+  changing the volume (repeats start after 0.4 s). A press that's
+  cancelled, e.g. by sliding off the button, never blocks the next tap.
+- **Phone volume buttons change the PC's volume** while the Media tab is
+  open (a switch on the tab, on by default). The phone's own volume stays
+  as it is. On other tabs, with the switch off, or when not connected,
+  the buttons work as normal.
+- **Stop, seek back and seek forward.** Seek presses the ← / → keys in the
+  player window on the PC (hold to keep seeking); how far it jumps depends
+  on the player (5 s on YouTube, 10 s on Netflix), which the tab says.
+- **Fullscreen (F)** presses F, which most players (YouTube, Netflix, VLC)
+  use for fullscreen.
+- **Smaller disc picture**, so the controls fit without scrolling. It no
+  longer redraws while it isn't spinning.
+- **Tested on the phone and PC:** a Vol − tap lowered the PC's volume one
+  step (80% to 78%), holding Vol + for 1.5 s raised it nine steps; the
+  phone's volume buttons changed the PC's volume and not the phone's, and
+  changed the phone's again with the switch off and on the Shortcuts tab;
+  a tap after a press that slid off the button still worked.
+  A key logger on the PC saw ←, → (held 1 s: 5 presses), F, Play/Pause,
+  Stop, Next, Previous and Mute. The PC was left at 80%, unmuted. Checked
+  at normal and 2x font size.
+
 ## 2026-12-08: Round 5, step 5b: Send Text tab
 
 - **No more row of edit icons** under the box (Select all, Cut, Copy,

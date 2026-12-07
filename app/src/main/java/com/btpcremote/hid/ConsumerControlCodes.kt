@@ -10,6 +10,7 @@ object ConsumerControlCodes {
     const val PLAY_PAUSE: Byte = 0xCD.toByte()
     const val SCAN_NEXT_TRACK: Byte = 0xB5.toByte()
     const val SCAN_PREVIOUS_TRACK: Byte = 0xB6.toByte()
+    const val STOP: Byte = 0xB7.toByte()
     const val MUTE: Byte = 0xE2.toByte()
     const val VOLUME_INCREMENT: Byte = 0xE9.toByte()
     const val VOLUME_DECREMENT: Byte = 0xEA.toByte()

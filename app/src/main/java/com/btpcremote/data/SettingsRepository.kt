@@ -67,6 +67,8 @@ data class AppSettings(
     val newlineAsShiftEnter: Boolean = false,
     /** Send Text: wait 3 seconds after Send before typing, to click into the right PC window. */
     val sendCountdown: Boolean = false,
+    /** Media tab: the phone's volume buttons change the PC's volume while that tab is open. */
+    val phoneVolumeKeysOnMedia: Boolean = true,
     /** First-run onboarding finished (or skipped as an existing install - see seedDefaultShortcutsIfNeeded). */
     val onboardingDone: Boolean = false,
     /** The user closed the "notifications are off" hint. */
@@ -104,6 +106,7 @@ class SettingsRepository(private val context: Context) {
         val CODE_EDITOR_MODE = booleanPreferencesKey("code_editor_mode")
         val NEWLINE_AS_SHIFT_ENTER = booleanPreferencesKey("newline_as_shift_enter")
         val SEND_COUNTDOWN = booleanPreferencesKey("send_countdown")
+        val PHONE_VOLUME_KEYS_ON_MEDIA = booleanPreferencesKey("phone_volume_keys_on_media")
         val ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
         val NOTIFICATION_HINT_DISMISSED = booleanPreferencesKey("notification_hint_dismissed")
         val BATTERY_HINT_DISMISSED = booleanPreferencesKey("battery_hint_dismissed")
@@ -138,6 +141,7 @@ class SettingsRepository(private val context: Context) {
             codeEditorMode = prefs[Keys.CODE_EDITOR_MODE] ?: false,
             newlineAsShiftEnter = prefs[Keys.NEWLINE_AS_SHIFT_ENTER] ?: false,
             sendCountdown = prefs[Keys.SEND_COUNTDOWN] ?: false,
+            phoneVolumeKeysOnMedia = prefs[Keys.PHONE_VOLUME_KEYS_ON_MEDIA] ?: true,
             // Unset = decided on first run (seedDefaultShortcutsIfNeeded).
             // Until then, an install that has already run before (shortcuts
             // seeded) counts as done, so existing users never see onboarding
@@ -207,6 +211,10 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setSendCountdown(value: Boolean) {
         context.dataStore.edit { it[Keys.SEND_COUNTDOWN] = value }
+    }
+
+    suspend fun setPhoneVolumeKeysOnMedia(value: Boolean) {
+        context.dataStore.edit { it[Keys.PHONE_VOLUME_KEYS_ON_MEDIA] = value }
     }
 
     suspend fun setReverseScroll(enabled: Boolean) {

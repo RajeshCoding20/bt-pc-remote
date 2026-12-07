@@ -481,7 +481,12 @@ fun AppScreen(viewModel: AppViewModel = viewModel()) {
                         onShortcutsChanged = viewModel::setCustomShortcuts
                     )
                 }
-                composable(AppDestination.Media.route) { MediaScreen() }
+                composable(AppDestination.Media.route) {
+                    MediaScreen(
+                        phoneVolumeKeys = settings.phoneVolumeKeysOnMedia,
+                        onPhoneVolumeKeysChange = viewModel::setPhoneVolumeKeysOnMedia
+                    )
+                }
                 composable(AppDestination.System.route) {
                     SystemControlScreen(
                         jigglerEnabled = jigglerEnabled,

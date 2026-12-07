@@ -162,7 +162,7 @@ were not built.
   - Optional "Send in 3 s" countdown, so the user can focus the PC window.
   - Move the Send Text options from Settings into an options sheet on the
     tab.
-- **Media:**
+- ~~**Media:**~~ Done in step 5c (see CHANGELOG.md).
   - Big Vol−/Vol+ with hold-to-repeat.
   - Optionally, the phone's volume keys control the PC on this tab.
   - Shrink or remove the disc art.
