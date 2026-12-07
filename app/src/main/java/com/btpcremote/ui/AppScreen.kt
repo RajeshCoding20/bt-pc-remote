@@ -1,6 +1,12 @@
 package com.btpcremote.ui
 
+import android.Manifest
 import android.bluetooth.BluetoothAdapter
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.core.content.ContextCompat
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -86,6 +92,8 @@ fun AppScreen(viewModel: AppViewModel = viewModel()) {
     val sendFailure by viewModel.sendFailure.collectAsStateWithLifecycle()
     val bluetoothPermissionGranted by viewModel.bluetoothPermissionGranted.collectAsStateWithLifecycle()
     val loadedSettings by viewModel.loadedSettings.collectAsStateWithLifecycle()
+    val notificationsEnabled by viewModel.notificationsEnabled.collectAsStateWithLifecycle()
+    val batteryUnrestricted by viewModel.batteryUnrestricted.collectAsStateWithLifecycle()
 
     val navController = rememberNavController()
     val tabs = AppDestination.entries
@@ -129,6 +137,34 @@ fun AppScreen(viewModel: AppViewModel = viewModel()) {
             ConnectionFix.OpenDevices -> openDevices()
         }
     }
+    // ---- First run: onboarding replaces the whole UI until finished ----
+    // Hidden locally right away on finish; the DataStore flag follows.
+    var onboardingFinishedHere by rememberSaveable { mutableStateOf(false) }
+    val showOnboarding = loadedSettings?.onboardingDone == false && !onboardingFinishedHere
+    // Where onboarding asked to go next. Navigated once the NavHost exists
+    // (it isn't composed while onboarding is showing).
+    var pendingRoute by rememberSaveable { mutableStateOf<String?>(null) }
+
+    // ---- Notifications hint ----
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) {
+        viewModel.refreshSystemStatus()
+        // Still off: permission denied for good, or blocked in settings.
+        if (!viewModel.notificationsEnabled.value) openAppNotificationSettings(context)
+    }
+    fun turnOnNotifications() {
+        val needsPermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        if (needsPermission) notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        else openAppNotificationSettings(context)
+    }
+    val showNotificationsHint = bluetoothPermissionGranted && !notificationsEnabled && !onFullScreen &&
+        loadedSettings?.notificationHintDismissed == false
+    val showBatteryHint = onControlTab && connectionState is ConnectionState.Connected &&
+        !batteryUnrestricted && loadedSettings?.batteryHintDismissed == false
+
     // The bar and empty state follow the state with a short delay, so the
     // brief Idle between "registered" and "auto-connecting" at every launch
     // doesn't flash "Not connected" (the chip still shows every state live).
@@ -182,7 +218,26 @@ fun AppScreen(viewModel: AppViewModel = viewModel()) {
     val quickKeysBarRelevant = currentRoute == AppDestination.Touchpad.route
     var mouseOverlayEnabled by remember { mutableStateOf(false) }
 
-    run {
+    if (showOnboarding) {
+        OnboardingScreen(
+            onPermissionsChanged = viewModel::onPermissionsMaybeChanged,
+            onFinish = { exit ->
+                onboardingFinishedHere = true
+                viewModel.finishOnboarding()
+                pendingRoute = when (exit) {
+                    OnboardingExit.PAIR_NEW -> PAIR_ROUTE
+                    OnboardingExit.DEVICES -> DEVICES_ROUTE
+                    OnboardingExit.LATER -> null
+                }
+            }
+        )
+    } else {
+        LaunchedEffect(pendingRoute) {
+            pendingRoute?.let { route ->
+                pendingRoute = null
+                navController.navigate(route) { launchSingleTop = true }
+            }
+        }
         Scaffold(
             topBar = {
                 // Landscape + keyboard on Send Text: the ~64dp title bar would
@@ -275,8 +330,21 @@ fun AppScreen(viewModel: AppViewModel = viewModel()) {
                     // its ~72dp is worth more to the text box than to tabs
                     // you can't reach mid-typing anyway.
                     val hideTabsForIme = imeVisible && currentRoute == AppDestination.SendText.route
+                    if (showNotificationsHint) {
+                        NotificationsHintBar(
+                            onTurnOn = ::turnOnNotifications,
+                            onDismiss = viewModel::dismissNotificationHint
+                        )
+                    }
                     if (!showEmptyState) notConnectedBar?.let { (text, action) ->
                         NotConnectedBar(text = text, actionLabel = action.first, onAction = action.second)
+                    }
+                    if (showBatteryHint) {
+                        BatteryHintCard(
+                            onOpenSettings = { openAppDetailsSettings(context) },
+                            onOpenGuide = { openBatteryGuide(context) },
+                            onDismiss = viewModel::dismissBatteryHint
+                        )
                     }
                     if (!useHamburgerNav && !hideTabsForIme && !onFullScreen) {
                         ScrollableTabRow(selectedTabIndex = selectedTabIndex) {
@@ -411,6 +479,9 @@ fun AppScreen(viewModel: AppViewModel = viewModel()) {
                         onForget = viewModel::forgetDevice,
                         onRefresh = viewModel::refreshBondedDevices,
                         onPairNew = { navController.navigate(PAIR_ROUTE) { launchSingleTop = true } },
+                        batteryUnrestricted = batteryUnrestricted,
+                        onOpenBatterySettings = { openAppDetailsSettings(context) },
+                        onOpenBatteryGuide = { openBatteryGuide(context) },
                         onRemoteEnabledChange = viewModel::setRemoteEnabled
                     )
                 }

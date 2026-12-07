@@ -5,6 +5,42 @@ tracked in [TODO.md](TODO.md).
 
 ---
 
+## 2026-12-07: Round 1, step 1d: onboarding, hints, unpair detection
+
+- **Unpair detection.** If the PC is unpaired (for example in Android's
+  Bluetooth settings), the app now notices right away instead of retrying
+  for about a minute. It checks the pairing when the link drops, before
+  every reconnect try, and when the app comes to the front. This doesn't
+  rely on the bond broadcast, which this phone never delivers. With
+  Bluetooth off, the saved PC is kept.
+- **First-run screens** for new installs: what the app does, the
+  permissions it needs and why (with Allow and "Open app settings"), then
+  Pair a PC / My PC is already paired / Later. The permission popup no
+  longer appears the moment the app opens. Existing installs skip this.
+- **"Notifications are off" bar**, with Turn on and close buttons.
+- **"Stay connected in the background" card** once connected, while
+  battery optimization is on. It opens the app's system page (Battery →
+  Unrestricted) or the dontkillmyapp.com guide for the phone's maker. The
+  same is in a Battery row under Devices → Advanced.
+- **Pairing wizard fixes**, found during a real re-pair:
+  - The wizard noted the already-paired devices when it opened, but
+    without the Nearby-devices permission (or with Bluetooth restarting)
+    that list read as empty. A minute later it took the user's Philips
+    headphones for the new PC and tried to connect to them. It now takes
+    the snapshot only once the phone is visible and the list can be read,
+    and never treats headphones, speakers, mice and other non-PCs as the
+    new PC.
+  - "Make phone visible" asked for only one of the two permissions it
+    needs, so visibility failed ("Permission Denial") when the other was
+    missing. It now asks for both.
+  - The phone's name is re-read once the permission is granted.
+  - The Connect button showed nothing when the PC refused, so it looked
+    dead. It now says "Connecting…" and, if refused, suggests turning
+    the PC's Bluetooth off and on.
+- **Seen during the re-pair:** Windows refused the keyboard connection
+  ("no resources available", L2CAP result 0x4) until the PC's Bluetooth
+  was turned off and on. After that it connected at once.
+
 ## 2026-12-07: Round 1, step 1c: pairing wizard
 
 - **Devices → "Pair a new PC"** opens a step-by-step wizard:

@@ -228,9 +228,35 @@ class BluetoothHidManager(private val context: Context) {
         if (trackedDevice.address != device.address) return
 
         Log.w(TAG, "handleBondStateChanged: ${device.address} was unbonded - abandoning reconnect")
+        _connectionState.value = abandonUnbonded(device)
+    }
+
+    /**
+     * Whether [device] is still paired with this phone. Checked directly
+     * because ACTION_BOND_STATE_CHANGED (handled above) is not delivered to
+     * this app at all on some phones - seen on a Galaxy S24 Ultra running
+     * Android 16, where the app is absent from that broadcast's delivery
+     * list. Without this, unpairing the PC left the app retrying a pairing
+     * that no longer existed. If the state can't be read, assume still
+     * paired, so a permission hiccup can't make us forget a good PC.
+     */
+    @SuppressLint("MissingPermission")
+    private fun isStillBonded(device: BluetoothDevice): Boolean = try {
+        device.bondState != BluetoothDevice.BOND_NONE
+    } catch (e: SecurityException) {
+        true
+    }
+
+    /**
+     * Stops everything aimed at a device that's no longer paired: no more
+     * reconnect tries, back to idle, and [deviceUnbonded] fires so the
+     * service forgets it as the saved PC. Returns the new state.
+     */
+    private fun abandonUnbonded(device: BluetoothDevice): ConnectionState {
+        Log.w(TAG, "abandonUnbonded: ${device.address} is no longer paired - not reconnecting")
         cancelReconnect()
-        _connectionState.value = ConnectionState.Idle
         managerScope.launch { _deviceUnbonded.emit(device) }
+        return ConnectionState.Idle
     }
 
     private val profileListener = object : BluetoothProfile.ServiceListener {
@@ -589,6 +615,9 @@ class BluetoothHidManager(private val context: Context) {
      * with the pairing gone on both ends.
      */
     private fun scheduleReconnect(device: BluetoothDevice): ConnectionState {
+        // Unpaired (on the phone, or the link dropped because it was): a
+        // reconnect can never succeed, so don't start or continue one.
+        if (!isStillBonded(device)) return abandonUnbonded(device)
         if (reconnectAttempts >= MAX_RECONNECT_ATTEMPTS) {
             Log.w(TAG, "scheduleReconnect: giving up on ${device.address} after $reconnectAttempts attempts")
             cancelReconnect()
@@ -608,6 +637,12 @@ class BluetoothHidManager(private val context: Context) {
         reconnectJob = managerScope.launch {
             delay(delayMs)
             if (!adapterOn) return@launch
+            // The bond can disappear during the wait (the unpair often lands
+            // just after the DISCONNECTED that started this retry).
+            if (!isStillBonded(device)) {
+                _connectionState.value = abandonUnbonded(device)
+                return@launch
+            }
             // A rejected request produces no DISCONNECTED callback, so nothing
             // would ever schedule the next step - the old "stuck on
             // Reconnecting…" path. Advance the backoff ourselves instead.

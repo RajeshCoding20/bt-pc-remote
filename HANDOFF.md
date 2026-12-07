@@ -29,9 +29,10 @@ Also read: `CLAUDE.md` (project rules), `TODO.md` (agreed plan),
 - **Round 1 plan** (approved 2026-12-07) is split into four steps:
   - 1a: connection states, Disconnect, backup restore. Done.
   - 1b: Devices screen, tappable chip, empty state. Done.
-  - 1c: pairing wizard. Done, not committed yet (waiting for "push").
-  - 1d: onboarding, notification and battery hints. Next. Also the
-    unpair-detection fix noted in TODO.md.
+  - 1c: pairing wizard. Done (`6bd956a`).
+  - 1d: onboarding, notification and battery hints, plus the
+    unpair-detection fix. Built and tested on the phone; not committed
+    yet. Left: emulator check (Android 9–11 permissions, "not supported").
 - **Decisions for Round 1** (the user said yes to all three):
   - The wizard may show the phone's own Bluetooth name. Show it only
     inside the wizard.
@@ -189,6 +190,9 @@ Always restore the phone settings after testing.
 | Round 1 step 1a: Disconnect doesn't auto-reconnect; unpaired saved PC cleared; real drop still reconnects; gives up as CONNECTION_LOST | See CHANGELOG | Logcat. PC Bluetooth toggled from this laptop with the WinRT Radio API (see below) |
 | Round 1 step 1b: Devices screen, chip actions, bar, empty state, Forget | See CHANGELOG | Screenshots + logcat, including 2× font |
 | Round 1 step 1c: pairing wizard | See CHANGELOG | Real re-pair by the user (unpaired on both sides, paired using only the wizard): logcat showed "new PC connected" 3 s after the PIN. The "paired but not connected" fallback hasn't been seen yet |
+| Unpair detection | Bond checked on drop, before each retry, on resume | Unpaired in Android settings while connected: one retry abandoned 2 s later, saved PC cleared, empty state shown. Normal drop still reconnects; Bluetooth off keeps the saved PC |
+| Round 1 step 1d: onboarding, hints | See CHANGELOG | Fresh install (pm clear): 3 screens, permissions, hand-off to wizard. Existing install skips it. Notifications bar and battery card seen while connected; battery buttons open the right pages |
+| Wizard took headphones for the new PC | Snapshot taken only once visible and readable; non-PC classes ignored; both permissions requested | Reproduced by revoking the permission and granting it from the wizard: "bonded baseline taken: 4 device(s)", nothing flagged |
 
 **Known limitations the user accepted:**
 - The wakelock test ran on USB power (USB can keep the CPU awake).

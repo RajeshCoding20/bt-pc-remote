@@ -4,7 +4,11 @@ import android.annotation.SuppressLint
 import android.app.Application
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
+import android.app.NotificationManager
 import android.content.Context
+import android.os.PowerManager
+import androidx.core.app.NotificationManagerCompat
+import com.btpcremote.BtRemoteApp
 import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -160,10 +164,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
      * the HID service if the user has the remote enabled.
      */
     fun onPermissionsMaybeChanged() {
+        refreshSystemStatus()
         val granted = BtPermissions.hasBluetooth(getApplication())
         _bluetoothPermissionGranted.value = granted
         if (!granted) return
         refreshBondedDevices()
+        forgetSavedPcIfUnpaired()
         viewModelScope.launch {
             if (settingsRepository.settings.first().remoteEnabled) startServiceIfPermitted()
         }
@@ -178,6 +184,46 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
         BtRemoteHidService.start(context)
+    }
+
+    /**
+     * Whether this app's notifications can show: app-level switch and the
+     * status channel both on (and, on Android 13+, the permission granted -
+     * areNotificationsEnabled covers that). Without them the user loses the
+     * connection status and the Pause/Stop buttons, so the UI hints at it.
+     */
+    private val _notificationsEnabled = MutableStateFlow(true)
+    val notificationsEnabled: StateFlow<Boolean> = _notificationsEnabled.asStateFlow()
+
+    /**
+     * Whether Android exempts the app from battery optimization (Samsung's
+     * "Unrestricted"). Without it, Samsung/Xiaomi/OnePlus tend to kill the
+     * foreground service overnight - the "disconnects by itself" complaint.
+     */
+    private val _batteryUnrestricted = MutableStateFlow(true)
+    val batteryUnrestricted: StateFlow<Boolean> = _batteryUnrestricted.asStateFlow()
+
+    /** Re-read on every resume: the user may have just changed either in system Settings. */
+    fun refreshSystemStatus() {
+        val app = getApplication<Application>()
+        val manager = NotificationManagerCompat.from(app)
+        val channelBlocked = manager.getNotificationChannel(BtRemoteApp.NOTIFICATION_CHANNEL_ID)
+            ?.importance == NotificationManager.IMPORTANCE_NONE
+        _notificationsEnabled.value = manager.areNotificationsEnabled() && !channelBlocked
+        val power = app.getSystemService(Context.POWER_SERVICE) as? PowerManager
+        _batteryUnrestricted.value = power?.isIgnoringBatteryOptimizations(app.packageName) ?: true
+    }
+
+    fun finishOnboarding() {
+        viewModelScope.launch { settingsRepository.setOnboardingDone() }
+    }
+
+    fun dismissNotificationHint() {
+        viewModelScope.launch { settingsRepository.setNotificationHintDismissed() }
+    }
+
+    fun dismissBatteryHint() {
+        viewModelScope.launch { settingsRepository.setBatteryHintDismissed() }
     }
 
     fun setMouseSpeed(value: Float) {
@@ -254,6 +300,36 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Runtime-only "keep the PC awake now" action; runs in the service via [RemoteSession]. */
     fun setJigglerEnabled(enabled: Boolean) = RemoteSession.setJigglerEnabled(enabled)
+
+    /**
+     * Runs on every resume: if the saved PC is no longer paired with this
+     * phone (unpaired in Android's Bluetooth settings while the app was in
+     * the background), forget it, so the "Not connected to <PC>" bar doesn't
+     * offer a Connect that can never work. Needed because the bond-change
+     * broadcast never reaches this app on some phones (see
+     * BluetoothHidManager.isStillBonded).
+     *
+     * Only while Bluetooth is on: with it off the bonded list reads as
+     * empty, which would wrongly wipe a perfectly good saved PC.
+     */
+    @SuppressLint("MissingPermission")
+    private fun forgetSavedPcIfUnpaired() {
+        val adapter = (getApplication<Application>().getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)
+            ?.adapter ?: return
+        val bonded = try {
+            if (!adapter.isEnabled) return
+            adapter.bondedDevices.map { it.address }.toSet()
+        } catch (e: SecurityException) {
+            return
+        }
+        viewModelScope.launch {
+            val saved = settingsRepository.settings.first().lastConnectedDeviceAddress ?: return@launch
+            if (saved !in bonded) {
+                Log.i(TAG, "forgetSavedPcIfUnpaired: saved device $saved is no longer paired - forgetting it")
+                settingsRepository.clearLastConnectedDeviceIfMatches(saved)
+            }
+        }
+    }
 
     /** Re-reads the OS's bonded-device list. Bluetooth Settings pairing happens outside this app. */
     @SuppressLint("MissingPermission")

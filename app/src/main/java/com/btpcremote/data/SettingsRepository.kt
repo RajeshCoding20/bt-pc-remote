@@ -58,7 +58,13 @@ data class AppSettings(
      */
     val codeEditorMode: Boolean = false,
     /** Send Text: type line breaks as Shift+Enter, so chat boxes add a new line instead of sending. */
-    val newlineAsShiftEnter: Boolean = false
+    val newlineAsShiftEnter: Boolean = false,
+    /** First-run onboarding finished (or skipped as an existing install - see seedDefaultShortcutsIfNeeded). */
+    val onboardingDone: Boolean = false,
+    /** The user closed the "notifications are off" hint. */
+    val notificationHintDismissed: Boolean = false,
+    /** The user closed the "allow unrestricted battery" hint. */
+    val batteryHintDismissed: Boolean = false
 )
 
 class SettingsRepository(private val context: Context) {
@@ -83,6 +89,9 @@ class SettingsRepository(private val context: Context) {
         val AUTO_SCROLL_AMOUNT = intPreferencesKey("auto_scroll_amount")
         val CODE_EDITOR_MODE = booleanPreferencesKey("code_editor_mode")
         val NEWLINE_AS_SHIFT_ENTER = booleanPreferencesKey("newline_as_shift_enter")
+        val ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
+        val NOTIFICATION_HINT_DISMISSED = booleanPreferencesKey("notification_hint_dismissed")
+        val BATTERY_HINT_DISMISSED = booleanPreferencesKey("battery_hint_dismissed")
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { prefs ->
@@ -109,7 +118,14 @@ class SettingsRepository(private val context: Context) {
             autoScrollFrequency = prefs[Keys.AUTO_SCROLL_FREQUENCY] ?: 20,
             autoScrollAmount = prefs[Keys.AUTO_SCROLL_AMOUNT] ?: 1,
             codeEditorMode = prefs[Keys.CODE_EDITOR_MODE] ?: false,
-            newlineAsShiftEnter = prefs[Keys.NEWLINE_AS_SHIFT_ENTER] ?: false
+            newlineAsShiftEnter = prefs[Keys.NEWLINE_AS_SHIFT_ENTER] ?: false,
+            // Unset = decided on first run (seedDefaultShortcutsIfNeeded).
+            // Until then, an install that has already run before (shortcuts
+            // seeded) counts as done, so existing users never see onboarding
+            // and a fresh install never flashes the main screen first.
+            onboardingDone = prefs[Keys.ONBOARDING_DONE] ?: (prefs[Keys.SHORTCUTS_SEEDED] == true),
+            notificationHintDismissed = prefs[Keys.NOTIFICATION_HINT_DISMISSED] ?: false,
+            batteryHintDismissed = prefs[Keys.BATTERY_HINT_DISMISSED] ?: false
         )
     }
 
@@ -169,6 +185,18 @@ class SettingsRepository(private val context: Context) {
         context.dataStore.edit { it[Keys.NEWLINE_AS_SHIFT_ENTER] = value }
     }
 
+    suspend fun setOnboardingDone() {
+        context.dataStore.edit { it[Keys.ONBOARDING_DONE] = true }
+    }
+
+    suspend fun setNotificationHintDismissed() {
+        context.dataStore.edit { it[Keys.NOTIFICATION_HINT_DISMISSED] = true }
+    }
+
+    suspend fun setBatteryHintDismissed() {
+        context.dataStore.edit { it[Keys.BATTERY_HINT_DISMISSED] = true }
+    }
+
     suspend fun setAutoScrollAmount(value: Int) {
         context.dataStore.edit { it[Keys.AUTO_SCROLL_AMOUNT] = value.coerceAtLeast(1) }
     }
@@ -188,6 +216,13 @@ class SettingsRepository(private val context: Context) {
      */
     suspend fun seedDefaultShortcutsIfNeeded() {
         context.dataStore.edit { prefs ->
+            // First run of a version with onboarding: pin the flag. Fresh
+            // install (never seeded) -> show onboarding; an install that ran
+            // before -> skip it. Done in this same atomic edit, before
+            // SHORTCUTS_SEEDED flips, so the decision can't change under the UI.
+            if (prefs[Keys.ONBOARDING_DONE] == null) {
+                prefs[Keys.ONBOARDING_DONE] = prefs[Keys.SHORTCUTS_SEEDED] == true
+            }
             if (prefs[Keys.SHORTCUTS_SEEDED] != true) {
                 if (decodeShortcuts(prefs[Keys.CUSTOM_SHORTCUTS] ?: "").isEmpty()) {
                     prefs[Keys.CUSTOM_SHORTCUTS] = encodeShortcuts(DefaultShortcuts.list)

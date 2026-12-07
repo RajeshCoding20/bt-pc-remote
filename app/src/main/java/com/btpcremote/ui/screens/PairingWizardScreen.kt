@@ -4,6 +4,7 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothClass
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
 import android.content.ActivityNotFoundException
@@ -58,6 +59,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
 import com.btpcremote.BtPermissions
 import com.btpcremote.hid.ConnectionState
+import com.btpcremote.hid.deviceOrNull
 import kotlinx.coroutines.delay
 
 /**
@@ -91,7 +93,6 @@ fun PairingWizardScreen(
     val adapter = remember {
         (context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter
     }
-    val phoneName = remember { adapter?.safeName() }
 
     var step by rememberSaveable { mutableStateOf(WizardStep.READY) }
     // Visibility deadline on the elapsedRealtime clock (survives rotation;
@@ -100,6 +101,9 @@ fun PairingWizardScreen(
     var secondsLeft by remember { mutableIntStateOf(0) }
     var visibilityDeclined by rememberSaveable { mutableStateOf(false) }
     var advertiseDenied by rememberSaveable { mutableStateOf(false) }
+    // Re-read on each step: reading the name needs BLUETOOTH_CONNECT, which
+    // may only be granted from this screen's "Make phone visible".
+    val phoneName = remember(step, advertiseDenied) { adapter?.safeName() }
     // A PC already connected when the phone became visible doesn't count as
     // "the new PC connected" (e.g. the wizard opened while connected).
     var connectedAtStart by rememberSaveable { mutableStateOf<String?>(null) }
@@ -108,9 +112,15 @@ fun PairingWizardScreen(
     var pairedName by rememberSaveable { mutableStateOf<String?>(null) }
     var doneName by rememberSaveable { mutableStateOf<String?>(null) }
     var showConnectFallback by rememberSaveable { mutableStateOf(false) }
-    // Paired devices when the wizard opened: a new address in the bonded
-    // list later = the PC the user just paired.
-    val bondedAtStart = rememberSaveable { ArrayList(adapter?.safeBondedAddresses().orEmpty()) }
+    // Paired devices before the PC pairs: a new address in the bonded list
+    // later = the PC the user just paired. Taken by the polling loop below,
+    // NOT when the wizard opens: then the bonded list can read as empty
+    // (no Nearby-devices permission yet - it's granted from this screen's
+    // "Make phone visible" - or Bluetooth still turning on), and every
+    // device already paired would look new. Seen on the test phone: the
+    // wizard took the user's Philips headphones for the new PC and tried to
+    // connect to them as a keyboard while the real PC was pairing.
+    var bondedBaseline by rememberSaveable { mutableStateOf<ArrayList<String>?>(null) }
 
     val discoverableLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -142,17 +152,20 @@ fun PairingWizardScreen(
         }
     }
 
-    // ACTION_REQUEST_DISCOVERABLE requires BLUETOOTH_ADVERTISE on API 31+.
-    val advertisePermissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
+    // ACTION_REQUEST_DISCOVERABLE needs BLUETOOTH_ADVERTISE and
+    // BLUETOOTH_CONNECT on API 31+ (see BtPermissions.missingForVisibility).
+    val visibilityPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) {
+        val granted = BtPermissions.missingForVisibility(context).isEmpty()
         advertiseDenied = !granted
         if (granted) launchDiscoverable()
     }
 
     fun makeVisible() {
-        if (BtPermissions.hasAdvertise(context)) launchDiscoverable()
-        else advertisePermissionLauncher.launch(Manifest.permission.BLUETOOTH_ADVERTISE)
+        val missing = BtPermissions.missingForVisibility(context)
+        if (missing.isEmpty()) launchDiscoverable()
+        else visibilityPermissionLauncher.launch(missing.toTypedArray())
     }
 
     // Countdown tick.
@@ -181,16 +194,25 @@ fun PairingWizardScreen(
     // fired. The PC usually connects within seconds anyway (the
     // connection check below catches that); this catches a PC that pairs
     // but doesn't connect, so the auto-connect fallback can kick in.
+    // Only once the phone is visible: no PC can pair before that.
     LaunchedEffect(step) {
-        if (step != WizardStep.READY && step != WizardStep.VISIBLE) return@LaunchedEffect
+        if (step != WizardStep.VISIBLE) return@LaunchedEffect
         while (true) {
-            adapter?.safeBondedDevices()
-                ?.firstOrNull { it.address !in bondedAtStart }
-                ?.let {
-                    Log.i(TAG, "new bonded device found by polling: ${it.address}")
-                    onNewBond(it)
-                    return@LaunchedEffect
+            // Only trust the list while Bluetooth is on and readable.
+            val bonded = adapter?.takeIf { it.safeIsEnabled() }?.safeBondedDevices()
+            val baseline = bondedBaseline
+            if (bonded != null) {
+                if (baseline == null) {
+                    bondedBaseline = ArrayList(bonded.map { it.address })
+                    Log.i(TAG, "bonded baseline taken: ${bonded.size} device(s)")
+                } else {
+                    bonded.firstOrNull { it.address !in baseline && it.couldBeComputer() }?.let {
+                        Log.i(TAG, "new bonded device found by polling: ${it.address}")
+                        onNewBond(it)
+                        return@LaunchedEffect
+                    }
                 }
+            }
             delay(BOND_POLL_MS)
         }
     }
@@ -210,7 +232,7 @@ fun PairingWizardScreen(
                     }
                     BluetoothDevice.BOND_BONDED -> {
                         Log.i(TAG, "bonded with ${device.address}")
-                        onNewBond(device)
+                        if (device.couldBeComputer()) onNewBond(device)
                     }
                     BluetoothDevice.BOND_NONE -> bondingName = null // cancelled / PIN rejected
                 }
@@ -272,6 +294,7 @@ fun PairingWizardScreen(
             WizardStep.PAIRED -> PairedStep(
                 pcName = pairedName ?: "your PC",
                 showConnect = showConnectFallback,
+                attempt = pairedAttempt(connectionState, pairedAddress),
                 onConnect = {
                     pairedAddress?.let { address ->
                         runCatching { adapter?.getRemoteDevice(address) }.getOrNull()?.let(onConnect)
@@ -452,7 +475,12 @@ private fun SketchRow(icon: androidx.compose.ui.graphics.vector.ImageVector, lab
 }
 
 @Composable
-private fun PairedStep(pcName: String, showConnect: Boolean, onConnect: () -> Unit) {
+private fun PairedStep(
+    pcName: String,
+    showConnect: Boolean,
+    attempt: PairedAttempt,
+    onConnect: () -> Unit
+) {
     Column(
         modifier = Modifier.fillMaxWidth().padding(top = 32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -465,12 +493,21 @@ private fun PairedStep(pcName: String, showConnect: Boolean, onConnect: () -> Un
             textAlign = TextAlign.Center
         )
         if (showConnect) {
+            // A refused try used to leave this screen unchanged, so tapping
+            // Connect looked like it did nothing.
             Text(
-                "The PC hasn't connected yet. Try connecting from here:",
+                if (attempt == PairedAttempt.REFUSED) {
+                    "The PC didn't accept the connection. On the PC, turn Bluetooth off and " +
+                        "on again, then tap Connect."
+                } else {
+                    "The PC hasn't connected yet. Try connecting from here:"
+                },
                 style = MaterialTheme.typography.bodyMedium,
                 textAlign = TextAlign.Center
             )
-            Button(onClick = onConnect) { Text("Connect") }
+            Button(onClick = onConnect, enabled = attempt != PairedAttempt.TRYING) {
+                Text(if (attempt == PairedAttempt.TRYING) "Connecting…" else "Connect")
+            }
         }
     }
 }
@@ -528,14 +565,56 @@ private fun BluetoothAdapter.safeBondedDevices(): Set<BluetoothDevice>? = try {
     null
 }
 
-private fun BluetoothAdapter.safeBondedAddresses(): List<String> =
-    safeBondedDevices().orEmpty().map { it.address }
+private fun BluetoothAdapter.safeIsEnabled(): Boolean = try {
+    isEnabled
+} catch (e: SecurityException) {
+    false
+}
+
+/**
+ * False for devices that are clearly not a PC (headphones, speakers, mice,
+ * watches, ...), so pairing one of those while the wizard is open can't be
+ * mistaken for the new PC. Unknown/uncategorized classes count as a
+ * possible PC: some PCs report no useful class.
+ */
+@SuppressLint("MissingPermission")
+private fun BluetoothDevice.couldBeComputer(): Boolean {
+    val major = try {
+        bluetoothClass?.majorDeviceClass
+    } catch (e: SecurityException) {
+        null
+    } ?: return true
+    return major !in NOT_A_COMPUTER_CLASSES
+}
+
+private val NOT_A_COMPUTER_CLASSES = setOf(
+    BluetoothClass.Device.Major.AUDIO_VIDEO,
+    BluetoothClass.Device.Major.PERIPHERAL,
+    BluetoothClass.Device.Major.WEARABLE,
+    BluetoothClass.Device.Major.HEALTH,
+    BluetoothClass.Device.Major.TOY,
+    BluetoothClass.Device.Major.IMAGING,
+    BluetoothClass.Device.Major.PHONE
+)
 
 @SuppressLint("MissingPermission")
 private fun BluetoothAdapter.safeName(): String? = try {
     name
 } catch (e: SecurityException) {
     null
+}
+
+/** How the connection to the just-paired PC is going, for the Connect button. */
+private enum class PairedAttempt { NONE, TRYING, REFUSED }
+
+private fun pairedAttempt(state: ConnectionState, pairedAddress: String?): PairedAttempt {
+    val device = state.deviceOrNull() ?: (state as? ConnectionState.Error)?.device
+    if (pairedAddress == null || device?.address != pairedAddress) return PairedAttempt.NONE
+    return when (state) {
+        is ConnectionState.Connecting -> PairedAttempt.TRYING
+        is ConnectionState.Reconnecting, is ConnectionState.Error -> PairedAttempt.REFUSED
+        else -> PairedAttempt.NONE
+    }
 }
 
 private const val TAG = "PairingWizard"

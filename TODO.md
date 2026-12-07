@@ -39,11 +39,14 @@ explicitly; 3–6 keep the review's suggested order.
 
 Steps 1a (connection states, Disconnect, backup restore), 1b (Devices
 screen, tappable chip, empty state, "Remote enabled" moved) and 1c
-(pairing wizard) are done; see CHANGELOG.md. Left: 1d onboarding and
-hints, plus the unpair-detection fix below.
+(pairing wizard) are done; see CHANGELOG.md. 1d (onboarding, hints) and
+the unpair-detection fix are built and tested on the phone. Left: the
+emulator check of the Android 9–11 permission paths and the "not
+supported" message.
 
-- **New (found in 1c): unpair detection doesn't work on Android 16 /
-  Samsung.** `BluetoothHidManager.handleBondStateChanged` relies on
+- ~~**New (found in 1c): unpair detection doesn't work on Android 16 /
+  Samsung.**~~ Done (1d round): the bond state is checked when the link
+  drops and before every reconnect try, and on every app resume. `BluetoothHidManager.handleBondStateChanged` relies on
   ACTION_BOND_STATE_CHANGED, which this phone never delivers to the app.
   So a PC unpaired outside the app isn't noticed until the next app start
   (1a's startup cleanup) or until 5 reconnect tries fail. Fix idea: check
@@ -53,7 +56,7 @@ hints, plus the unpair-detection fix below.
 - ~~**Empty state.**~~ Done (1b). When nothing is paired or connected, the app shows a
   "Connect to a computer" screen instead of a bare touchpad reading
   "Waiting for PC".
-- **Onboarding.** About three short screens before the connection wizard:
+- ~~**Onboarding.**~~ Done (1d). About three short screens before the connection wizard:
   - what the app does ("your phone becomes a Bluetooth keyboard and mouse;
     nothing to install on the PC");
   - which permissions it needs and why;
@@ -79,12 +82,12 @@ hints, plus the unpair-detection fix below.
   Device profile, so `getProfileProxy` fails. Say plainly: "This phone
   doesn't support acting as a Bluetooth keyboard."
 - **Permission and notification hints:**
-  - Android 13+: if notifications are denied, show a one-line hint. Without
+  - ~~Android 13+: if notifications are denied, show a one-line hint.~~ Done (1d). Without
     them the user loses the status and the Pause/Stop controls.
   - Android 9–11 (API 28–30): review the permission code paths
     (location + BLUETOOTH/BLUETOOTH_ADMIN rather than BLUETOOTH_CONNECT).
     These have never been tested; so far only Android 16 has.
-- **Battery-optimization prompt.** An optional prompt to exempt the app,
+- ~~**Battery-optimization prompt.**~~ Done (1d): a card after connecting, and a row in Devices → Advanced. An optional prompt to exempt the app,
   with a vendor guide link. Samsung, Xiaomi and OnePlus kill foreground
   services, which leads to "disconnects overnight" reviews.
 - ~~**Help entry for the Samsung stuck-service error (bug 5).**~~ Done (1b):

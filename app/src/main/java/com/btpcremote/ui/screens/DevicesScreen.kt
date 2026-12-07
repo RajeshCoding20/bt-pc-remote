@@ -6,6 +6,7 @@ import android.bluetooth.BluetoothDevice
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.provider.Settings
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -71,6 +72,9 @@ fun DevicesScreen(
     onForget: (BluetoothDevice) -> Unit,
     onRefresh: () -> Unit,
     onPairNew: () -> Unit,
+    batteryUnrestricted: Boolean,
+    onOpenBatterySettings: () -> Unit,
+    onOpenBatteryGuide: () -> Unit,
     onRemoteEnabledChange: (Boolean) -> Unit
 ) {
     // Pairing happens outside the app (Android's Bluetooth settings or the
@@ -166,6 +170,26 @@ fun DevicesScreen(
 
         HorizontalDivider(modifier = Modifier.padding(top = 8.dp))
         SettingsSectionHeader("Advanced")
+        // Battery optimization: the usual cause of "disconnects overnight" on
+        // Samsung / Xiaomi / OnePlus. Re-checked on every app resume.
+        ListItem(
+            headlineContent = { Text("Battery") },
+            supportingContent = {
+                Text(
+                    if (batteryUnrestricted) {
+                        "Unrestricted: the connection can stay up in the background."
+                    } else {
+                        "Restricted: your phone may close the connection to save battery. " +
+                            "Tap to open the app's settings, then Battery → Unrestricted."
+                    }
+                )
+            },
+            trailingContent = {
+                TextButton(onClick = onOpenBatteryGuide) { Text("Guide") }
+            },
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+            modifier = Modifier.clickable(onClick = onOpenBatterySettings)
+        )
         // Android lets only ONE app at a time hold the Bluetooth HID Device
         // registration; turning this off stops the foreground service so
         // another remote app can use it without uninstalling this one.
