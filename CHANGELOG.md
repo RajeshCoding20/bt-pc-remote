@@ -5,6 +5,44 @@ tracked in [TODO.md](TODO.md).
 
 ---
 
+## 2026-12-08: Round 5, step 5a: Keyboard tab
+
+- **Ctrl / Alt / Shift / Win row** under the Live keyboard box. Tap once:
+  the next key only. Tap twice: locked (lock icon), held down on the PC
+  until tapped again, so Alt+Tab can walk through windows and Shift+arrows
+  select. While one is on, the next key typed on the phone keyboard, or a
+  quick key, arrow or F-key, is sent as a shortcut (Ctrl+C, Alt+F4,
+  Win+R...) and doesn't go into the box. That includes the shortcut
+  buttons (Ctrl+A, Cut/Copy/Paste...): Shift + Paste sends Ctrl+Shift+V.
+  A locked modifier goes down on the PC together with its first key, not
+  when tapped, so locking and unlocking Win or Alt without using it does
+  nothing (it used to open Start or the menu bar). Everything is released
+  when you leave the tab or the app goes to the background, so the PC is
+  never left with Ctrl or Alt held down. Every key on this tab is sent
+  through one queue, so quick taps can't overtake each other. At very large font sizes the row wraps
+  onto two lines instead of cutting "Shift" short.
+- **F1–F12** and **Start (Win)** (the Windows key on its own) in a
+  scrolling row.
+- **The box's hint is visible before you tap it:** "Live keyboard: type
+  here and each key goes straight to the PC". (The old label hid it.)
+- **Undo / Redo never look disabled.** They step back through what you
+  typed in the box, as before; with nothing to step back through, they
+  send Ctrl+Z / Ctrl+Y so the PC app undoes.
+- **Tested on the PC** with a key logger window: Ctrl+C, Shift+X with
+  Shift locked, Alt+Backspace and plain Backspace from the phone
+  keyboard; Ctrl+F1; Shift+Right twice; Tab; Ctrl+Z / Ctrl+Y; locked Ctrl
+  released when the phone went to the home screen and when switching to
+  the Touchpad tab; Shift locked + Paste gave Ctrl+Shift+V. Win+R opened
+  the Run box, Start (Win) opened Start, and locking then unlocking Win
+  without a key opened nothing. Typing on the real Samsung keyboard after
+  a shortcut stayed in step with the box. The code-reviewer's "fix first"
+  points (a release that could be lost when leaving the tab, buttons that
+  skipped the modifiers, Win/Alt opening Start or menus on unlock) are
+  fixed. Not tested: Gboard (not on this phone). Unit tests: 41, all
+  passing (9 new).
+- Docs: Rounds 3 and 4 marked done in TODO.md; HANDOFF no longer says
+  mouse movement is in pixels.
+
 ## 2026-12-08: Round 4: touchpad gestures
 
 - **New gestures on the Touchpad pad:**

@@ -31,7 +31,11 @@ report results before committing.
 8. **Release prep.**
 
 Rounds 3–6 are the remaining review items. Rounds 1, 2, 7 and 8 were set
-explicitly; 3–6 keep the review's suggested order.
+explicitly; 3–6 keep the review's suggested order. Rounds 1–4 are done
+(see CHANGELOG.md). Round 5 runs as steps 5a Keyboard, 5b Send Text,
+5c Media, 5d Present, 5e System, one commit each; all optional items
+are in (agreed 2026-12-08). The old "UI fixes a/c/d" have no record
+beyond round C (done); treat them as covered by Round 5.
 
 ---
 
@@ -118,6 +122,8 @@ Windows layouts, run, compare, then remove the hook and the layouts.
 
 ## Round 3: "Keep mouse active" and the Jiggler
 
+Done 2026-12-08 (see CHANGELOG.md).
+
 - **"Keep mouse active"** sounds like the Jiggler but actually opens a mini
   touchpad. Rename it to "Show mini touchpad", or replace it with a
   floating mouse button. Show it only on Keyboard and Send Text. It's
@@ -128,6 +134,9 @@ Windows layouts, run, compare, then remove the hook and the layouts.
 
 ## Round 4: Touchpad gestures
 
+Done 2026-12-08 (see CHANGELOG.md). Middle-click and horizontal scroll
+were not built.
+
 - Two-finger scroll on the pad.
 - Two-finger tap for right-click.
 - Tap-and-drag to drag or select. Currently there is no way to drag with
@@ -137,7 +146,7 @@ Windows layouts, run, compare, then remove the hook and the layouts.
 
 ## Round 5: Per-tab polish
 
-- **Keyboard:**
+- ~~**Keyboard:**~~ Done in step 5a (see CHANGELOG.md).
   - Sticky Ctrl/Alt/Win/Shift modifier row.
   - F1–F12.
   - Win key on its own.
@@ -195,7 +204,7 @@ Windows layouts, run, compare, then remove the hook and the layouts.
 - **Other settings to add:**
   - Keep screen on.
   - Haptic feedback on key and button presses.
-  - Natural vs reversed scrolling.
+  - ~~Natural vs reversed scrolling.~~ Done in Round 4.
   - Theme override (light theme, or Material You dynamic colors; the app
     is dark-only today).
 

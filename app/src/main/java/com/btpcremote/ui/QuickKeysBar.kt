@@ -87,6 +87,13 @@ import com.btpcremote.ui.touch.PointerSpeed
  * PC in sync, not a bare Ctrl+Z/Ctrl+Y) so this button behaves exactly like
  * the standalone Undo/Redo it replaces, not the generic chip-row version.
  * No other caller needs to pass these - they default to disabled no-ops.
+ *
+ * [sendKey] presses one key (Esc, Tab, ⌫, Delete, arrows, Enter, Home/End,
+ * Page Up/Down). The default sends it plain; Keyboard passes its own, which
+ * adds the held Ctrl/Alt/Shift/Win from its modifier row (Shift+arrow to
+ * select, Alt+Tab, Ctrl+Home...). [sendCombo] does the same for the fixed
+ * shortcut buttons (Ctrl+A, Ctrl+V, Undo/Redo chips, Cut/Copy/Paste): its
+ * arguments are the shortcut's modifiers and its US key position.
  */
 @Composable
 fun QuickKeysBar(
@@ -97,6 +104,8 @@ fun QuickKeysBar(
     undoEnabled: Boolean = false,
     onRedo: () -> Unit = {},
     redoEnabled: Boolean = false,
+    sendKey: (Byte) -> Unit = ::sendPlainKey,
+    sendCombo: (Byte, Byte) -> Unit = HidBridge::pressKeyCombo,
     // Horizontal inset for every row. Keyboard passes its own 16dp screen
     // margin here (and no padding of its own) so chips, D-pad and clipboard
     // row all share one left/right edge, and the chip row can scroll all the
@@ -123,10 +132,10 @@ fun QuickKeysBar(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            QuickKeyChip("Esc") { HidBridge.typeKeystroke(KeyStroke(HidKeyCodes.KEY_ESCAPE, shift = false)) }
-            QuickKeyChip("Tab") { HidBridge.typeKeystroke(KeyStroke(HidKeyCodes.KEY_TAB, shift = false)) }
-            QuickKeyChip("⌫") { HidBridge.typeKeystroke(KeyStroke(HidKeyCodes.KEY_BACKSPACE, shift = false)) }
-            QuickKeyChip("Ctrl+A") { ctrlCombo('a') }
+            QuickKeyChip("Esc") { sendKey(HidKeyCodes.KEY_ESCAPE) }
+            QuickKeyChip("Tab") { sendKey(HidKeyCodes.KEY_TAB) }
+            QuickKeyChip("⌫") { sendKey(HidKeyCodes.KEY_BACKSPACE) }
+            QuickKeyChip("Ctrl+A") { sendCombo.ctrl('a') }
             // Keyboard-only swap: Ctrl+C moved down to the dedicated
             // Cut/Copy/Paste row next to the D-pad, so this slot becomes
             // Delete there. Touchpad (showDpad = false) has no such row to
@@ -134,13 +143,13 @@ fun QuickKeysBar(
             // this bar is shared between the two tabs and the request was
             // Keyboard-only.
             if (showDpad) {
-                QuickKeyChip("Delete") { HidBridge.typeKeystroke(KeyStroke(HidKeyCodes.KEY_DELETE, shift = false)) }
+                QuickKeyChip("Delete") { sendKey(HidKeyCodes.KEY_DELETE) }
             } else {
-                QuickKeyChip("Ctrl+C") { ctrlCombo('c') }
+                QuickKeyChip("Ctrl+C") { sendCombo.ctrl('c') }
             }
-            QuickKeyChip("Ctrl+V") { ctrlCombo('v') }
-            QuickKeyChip("Undo") { ctrlCombo('z') }
-            QuickKeyChip("Redo") { ctrlCombo('y') } // Windows convention (Ctrl+Y); macOS/some Linux apps use Ctrl+Shift+Z instead
+            QuickKeyChip("Ctrl+V") { sendCombo.ctrl('v') }
+            QuickKeyChip("Undo") { sendCombo.ctrl('z') }
+            QuickKeyChip("Redo") { sendCombo.ctrl('y') } // Windows convention (Ctrl+Y); macOS/some Linux apps use Ctrl+Shift+Z instead
         }
         if (showDpad) {
             Row(
@@ -161,8 +170,9 @@ fun QuickKeysBar(
                 // claims the rest of this now-fillMaxWidth row instead of
                 // shrink-wrapping to its buttons and leaving the remainder
                 // as empty background on the right.
-                DPad(modifier = Modifier.fillMaxHeight())
+                DPad(sendKey, modifier = Modifier.fillMaxHeight())
                 NavKeyGrid(
+                    sendKey = sendKey,
                     modifier = Modifier.weight(1f).fillMaxHeight(),
                     onUndo = onUndo,
                     undoEnabled = undoEnabled,
@@ -174,7 +184,7 @@ fun QuickKeysBar(
             // horizontal padding) - ClipboardKeyRow stretches its own three
             // buttons to fill it via weight(1f), instead of shrink-wrapping
             // to a narrow row with empty space beside it.
-            ClipboardKeyRow(modifier = Modifier.fillMaxWidth().padding(horizontal = contentPadding, vertical = 6.dp))
+            ClipboardKeyRow(sendCombo, modifier = Modifier.fillMaxWidth().padding(horizontal = contentPadding, vertical = 6.dp))
         }
     }
 }
@@ -203,6 +213,14 @@ private fun CompactQuickKeysRow(modifier: Modifier = Modifier) {
         QuickKeyIconButton(Icons.Filled.Redo, "Redo (Ctrl+Y)") { ctrlCombo('y') }
     }
 }
+
+private fun sendPlainKey(usageId: Byte) {
+    HidBridge.typeKeystroke(KeyStroke(usageId, shift = false))
+}
+
+/** Ctrl + [letter] through this sender. */
+private fun ((Byte, Byte) -> Unit).ctrl(letter: Char) =
+    this(HidKeyCodes.MOD_LEFT_CTRL, HidKeyCodes.letter(letter - 'a'))
 
 private fun ctrlCombo(letter: Char) {
     HidBridge.pressKeyCombo(HidKeyCodes.MOD_LEFT_CTRL, HidKeyCodes.letter(letter - 'a'))
@@ -243,7 +261,7 @@ private fun QuickKeyIconButton(icon: ImageVector, contentDescription: String, on
  * is usually the odd one out in its D-pad.
  */
 @Composable
-private fun DPad(modifier: Modifier = Modifier) {
+private fun DPad(sendKey: (Byte) -> Unit, modifier: Modifier = Modifier) {
     val buttonSize = 48.dp
     val gap = 6.dp
     Surface(
@@ -268,22 +286,20 @@ private fun DPad(modifier: Modifier = Modifier) {
             // keeps identical gaps and splits the extra height above/below.
             verticalArrangement = Arrangement.spacedBy(gap, Alignment.CenterVertically)
         ) {
-            DPadButton(Icons.Filled.KeyboardArrowUp, "Up arrow", HidKeyCodes.KEY_UP_ARROW, Modifier.size(buttonSize))
+            DPadButton(Icons.Filled.KeyboardArrowUp, "Up arrow", HidKeyCodes.KEY_UP_ARROW, sendKey, Modifier.size(buttonSize))
             Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
-                DPadButton(Icons.Filled.KeyboardArrowLeft, "Left arrow", HidKeyCodes.KEY_LEFT_ARROW, Modifier.size(buttonSize))
-                DPadEnterButton(buttonSize)
-                DPadButton(Icons.Filled.KeyboardArrowRight, "Right arrow", HidKeyCodes.KEY_RIGHT_ARROW, Modifier.size(buttonSize))
+                DPadButton(Icons.Filled.KeyboardArrowLeft, "Left arrow", HidKeyCodes.KEY_LEFT_ARROW, sendKey, Modifier.size(buttonSize))
+                DPadEnterButton(buttonSize) { sendKey(HidKeyCodes.KEY_ENTER) }
+                DPadButton(Icons.Filled.KeyboardArrowRight, "Right arrow", HidKeyCodes.KEY_RIGHT_ARROW, sendKey, Modifier.size(buttonSize))
             }
-            DPadButton(Icons.Filled.KeyboardArrowDown, "Down arrow", HidKeyCodes.KEY_DOWN_ARROW, Modifier.size(buttonSize))
+            DPadButton(Icons.Filled.KeyboardArrowDown, "Down arrow", HidKeyCodes.KEY_DOWN_ARROW, sendKey, Modifier.size(buttonSize))
         }
     }
 }
 
 @Composable
-private fun DPadButton(icon: ImageVector, contentDescription: String, usageId: Byte, modifier: Modifier) {
-    DPadButton(icon, contentDescription, modifier, enabled = true) {
-        HidBridge.typeKeystroke(KeyStroke(usageId, shift = false))
-    }
+private fun DPadButton(icon: ImageVector, contentDescription: String, usageId: Byte, sendKey: (Byte) -> Unit, modifier: Modifier) {
+    DPadButton(icon, contentDescription, modifier, enabled = true) { sendKey(usageId) }
 }
 
 /**
@@ -308,12 +324,12 @@ private fun DPadButton(icon: ImageVector, contentDescription: String, modifier: 
 }
 
 @Composable
-private fun DPadEnterButton(size: Dp) {
+private fun DPadEnterButton(size: Dp, onClick: () -> Unit) {
     val haptic = LocalHapticFeedback.current
     FilledIconButton(
         onClick = {
             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-            HidBridge.typeKeystroke(KeyStroke(HidKeyCodes.KEY_ENTER, shift = false))
+            onClick()
         },
         shape = RoundedCornerShape(14.dp),
         colors = IconButtonDefaults.filledIconButtonColors(
@@ -339,6 +355,7 @@ private fun DPadEnterButton(size: Dp) {
  */
 @Composable
 private fun NavKeyGrid(
+    sendKey: (Byte) -> Unit,
     modifier: Modifier = Modifier,
     onUndo: () -> Unit,
     undoEnabled: Boolean,
@@ -374,12 +391,12 @@ private fun NavKeyGrid(
             // of shrink-wrapping to its buttons and leaving that space
             // empty on the right.
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
-                DPadButton(Icons.Filled.FirstPage, "Home", HidKeyCodes.KEY_HOME, Modifier.weight(1f).height(buttonSize))
-                DPadButton(Icons.Filled.LastPage, "End", HidKeyCodes.KEY_END, Modifier.weight(1f).height(buttonSize))
+                DPadButton(Icons.Filled.FirstPage, "Home", HidKeyCodes.KEY_HOME, sendKey, Modifier.weight(1f).height(buttonSize))
+                DPadButton(Icons.Filled.LastPage, "End", HidKeyCodes.KEY_END, sendKey, Modifier.weight(1f).height(buttonSize))
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
-                DPadButton(Icons.Filled.KeyboardDoubleArrowUp, "Page up", HidKeyCodes.KEY_PAGE_UP, Modifier.weight(1f).height(buttonSize))
-                DPadButton(Icons.Filled.KeyboardDoubleArrowDown, "Page down", HidKeyCodes.KEY_PAGE_DOWN, Modifier.weight(1f).height(buttonSize))
+                DPadButton(Icons.Filled.KeyboardDoubleArrowUp, "Page up", HidKeyCodes.KEY_PAGE_UP, sendKey, Modifier.weight(1f).height(buttonSize))
+                DPadButton(Icons.Filled.KeyboardDoubleArrowDown, "Page down", HidKeyCodes.KEY_PAGE_DOWN, sendKey, Modifier.weight(1f).height(buttonSize))
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
                 DPadButton(Icons.Filled.Undo, "Undo", Modifier.weight(1f).height(buttonSize), enabled = undoEnabled, onClick = onUndo)
@@ -396,7 +413,7 @@ private fun NavKeyGrid(
  * here, just grouped with Cut/Paste instead of sitting alone next to Delete.
  */
 @Composable
-private fun ClipboardKeyRow(modifier: Modifier = Modifier) {
+private fun ClipboardKeyRow(sendCombo: (Byte, Byte) -> Unit, modifier: Modifier = Modifier) {
     val buttonSize = 48.dp
     val gap = 6.dp
     Surface(
@@ -412,9 +429,9 @@ private fun ClipboardKeyRow(modifier: Modifier = Modifier) {
             horizontalArrangement = Arrangement.spacedBy(gap)
         ) {
             val buttonModifier = Modifier.weight(1f).height(buttonSize)
-            DPadButton(Icons.Filled.ContentCut, "Cut", buttonModifier, enabled = true) { ctrlCombo('x') }
-            DPadButton(Icons.Filled.ContentCopy, "Copy", buttonModifier, enabled = true) { ctrlCombo('c') }
-            DPadButton(Icons.Filled.ContentPaste, "Paste", buttonModifier, enabled = true) { ctrlCombo('v') }
+            DPadButton(Icons.Filled.ContentCut, "Cut", buttonModifier, enabled = true) { sendCombo.ctrl('x') }
+            DPadButton(Icons.Filled.ContentCopy, "Copy", buttonModifier, enabled = true) { sendCombo.ctrl('c') }
+            DPadButton(Icons.Filled.ContentPaste, "Paste", buttonModifier, enabled = true) { sendCombo.ctrl('v') }
         }
     }
 }

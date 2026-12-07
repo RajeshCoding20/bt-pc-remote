@@ -212,6 +212,7 @@ on the PC. This is deliberately deferred; it's listed in TODO.md Round 8.
   ideas only (CLAUDE.md "Future ideas").
 - **Bug 5 Samsung wedge:** a single 3 s timeout, then "restart your phone".
   No retry loop.
-- **Mouse movement stays in pixels** (dp scaling was deferred).
+- **Mouse movement counts in dp** since Round 4 (1.4 cursor steps per dp
+  at Mouse speed 1.0x), so speed is the same on every phone.
 - **Round order is fixed in TODO.md:** 1 connection overhaul, 2 keyboard
   layout, 3–6 the remaining review items, 7 accessibility, 8 release prep.
