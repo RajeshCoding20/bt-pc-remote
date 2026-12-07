@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Logout
@@ -19,6 +20,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -30,6 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.launch
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -48,7 +51,7 @@ import com.btpcremote.hid.SystemControlCodes
  *   [com.btpcremote.hid.HidReportDescriptor.ID_SYSTEM] - Windows'
  *   HID input driver does act on System Sleep, so this one usage code alone
  *   is enough.
- * - Task Manager (Ctrl+Shift+Esc) and Screenshot (Win+PrtScn) are single
+ * - Task Manager (Ctrl+Shift+Esc) and Screenshot (Win+Shift+S, snipping overlay) are single
  *   instant key combos, same shape as Lock.
  * - Sign Out, Restart, and Shutdown all drive Windows' Power User menu
  *   (Win+X -> U -> I/R/U - see [AppViewModel.sendSignOut]/[AppViewModel.sendRestart]/
@@ -68,6 +71,7 @@ import com.btpcremote.hid.SystemControlCodes
 @Composable
 fun SystemControlScreen(onShutdown: () -> Unit, onRestart: () -> Unit, onSignOut: () -> Unit) {
     var pendingAction by remember { mutableStateOf<PendingAction?>(null) }
+    var showInfo by remember { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
 
@@ -82,12 +86,18 @@ fun SystemControlScreen(onShutdown: () -> Unit, onRestart: () -> Unit, onSignOut
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text(
-            "Windows only. Sign Out/Restart/Shutdown use Windows' Power User " +
-                "menu (Win+X) shortcut, so a menu, dialog, or full-screen app " +
-                "with keyboard focus on the PC may need to be closed first.",
-            style = MaterialTheme.typography.bodyLarge
-        )
+        // Just the essential label on screen; the how-it-works details live
+        // behind the info button so the page isn't a wall of text.
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "Windows only",
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.weight(1f)
+            )
+            IconButton(onClick = { showInfo = true }) {
+                Icon(Icons.Outlined.Info, contentDescription = "About these controls")
+            }
+        }
 
         // Routine, non-destructive utilities - paired up two-per-row so this
         // group doesn't sprawl the way one-button-per-row would.
@@ -130,12 +140,16 @@ fun SystemControlScreen(onShutdown: () -> Unit, onRestart: () -> Unit, onSignOut
                 modifier = Modifier.weight(1f),
                 onClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    // Paced, not fireInstant/pressKeyCombo: a global hotkey hook
-                    // like Win+PrtScn needs the press and release reports to
-                    // arrive with a small real gap between them to register
-                    // reliably - see HidBridge.pressKeyComboPaced's kdoc.
+                    // Win+Shift+S opens Windows' snipping overlay, so the user
+                    // sees it worked. Win+PrtScn saved silently (a split-second
+                    // dim), which read as "nothing happened".
+                    // Paced: a global hotkey needs a real gap between press
+                    // and release - see HidBridge.pressKeyComboPaced's kdoc.
                     scope.launch {
-                        HidBridge.pressKeyComboPaced(HidKeyCodes.MOD_LEFT_GUI, HidKeyCodes.KEY_PRINT_SCREEN)
+                        HidBridge.pressKeyComboPaced(
+                            (HidKeyCodes.MOD_LEFT_GUI.toInt() or HidKeyCodes.MOD_LEFT_SHIFT.toInt()).toByte(),
+                            HidKeyCodes.letter('s' - 'a')
+                        )
                     }
                 }
             )
@@ -168,6 +182,24 @@ fun SystemControlScreen(onShutdown: () -> Unit, onRestart: () -> Unit, onSignOut
             containerColor = MaterialTheme.colorScheme.error,
             contentColor = MaterialTheme.colorScheme.onError,
             onClick = { pendingAction = PendingAction.SHUTDOWN }
+        )
+    }
+
+    if (showInfo) {
+        AlertDialog(
+            onDismissRequest = { showInfo = false },
+            title = { Text("About these controls") },
+            text = {
+                Text(
+                    "These work on Windows PCs only.\n\n" +
+                        "Screenshot opens Windows' snipping tool: drag to pick an area, " +
+                        "and the capture is copied to the PC's clipboard.\n\n" +
+                        "Sign Out, Restart and Shutdown use Windows' Power User menu " +
+                        "(Win+X). If a menu, dialog or full-screen app has keyboard " +
+                        "focus on the PC, close it first."
+                )
+            },
+            confirmButton = { TextButton(onClick = { showInfo = false }) { Text("OK") } }
         )
     }
 
