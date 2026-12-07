@@ -37,7 +37,11 @@ explicitly; 3–6 keep the review's suggested order.
 
 ## Round 1: First-run and connection overhaul
 
-- **Empty state.** When nothing is paired or connected, the app shows a
+Step 1a (connection states, Disconnect, backup restore) and step 1b
+(Devices screen, tappable chip, empty state, "Remote enabled" moved) are
+done; see CHANGELOG.md. Left: 1c pairing wizard, 1d onboarding and hints.
+
+- ~~**Empty state.**~~ Done (1b). When nothing is paired or connected, the app shows a
   "Connect to a computer" screen instead of a bare touchpad reading
   "Waiting for PC".
 - **Onboarding.** About three short screens before the connection wizard:
@@ -45,13 +49,13 @@ explicitly; 3–6 keep the review's suggested order.
     nothing to install on the PC");
   - which permissions it needs and why;
   - then hand off to pairing.
-- **Devices screen**, separate from Settings, opened from the status chip:
+- ~~**Devices screen**~~ Done (1b), separate from Settings, opened from the status chip:
   - Paired PCs, with Connect, **Disconnect** and **Forget**.
   - "Pair new PC".
   - Filter the list to computers (by Bluetooth device class). Headphones
     and speakers currently show up with a Connect button that can never
     work. Put everything else behind "Show all devices".
-- **Tappable status chip:**
+- ~~**Tappable status chip:**~~ Done (1b).
   - "Waiting for PC" opens Devices.
   - "Bluetooth is turned off" offers to turn Bluetooth on.
 - **Pairing wizard:**
@@ -61,8 +65,8 @@ explicitly; 3–6 keep the review's suggested order.
     "BT PC Remote".
   - Remind the user to confirm the PIN on both screens.
   - Detect success and move on automatically.
-- **"Remote enabled"** moves to an Advanced section, with a plainer label.
-- **"Phone not supported" message.** Some phones have no Bluetooth HID
+- ~~**"Remote enabled"** moves to an Advanced section, with a plainer label.~~ Done (1b).
+- ~~**"Phone not supported" message.**~~ Done (1a); not yet seen on a real unsupported phone. Some phones have no Bluetooth HID
   Device profile, so `getProfileProxy` fails. Say plainly: "This phone
   doesn't support acting as a Bluetooth keyboard."
 - **Permission and notification hints:**
@@ -74,9 +78,9 @@ explicitly; 3–6 keep the review's suggested order.
 - **Battery-optimization prompt.** An optional prompt to exempt the app,
   with a vendor guide link. Samsung, Xiaomi and OnePlus kill foreground
   services, which leads to "disconnects overnight" reviews.
-- **Help entry for the Samsung stuck-service error (bug 5).** Explain why
-  "restart your phone" is the fix.
-- **Backup restore.** `allowBackup="true"` restores the last-connected
+- ~~**Help entry for the Samsung stuck-service error (bug 5).**~~ Done (1b):
+  tapping the "Bluetooth stuck" chip explains why restarting the phone fixes it.
+- ~~**Backup restore.**~~ Done (1a). `allowBackup="true"` restores the last-connected
   device onto a new phone where it isn't paired. The first auto-connect
   must fail gracefully.
 
@@ -138,7 +142,8 @@ explicitly; 3–6 keep the review's suggested order.
   - Remove Win+D, Alt+Tab and the unclear "Pause/Resume".
   - Rename "Pointer surface" to "Move mouse pointer".
 - **System:**
-  - Shorten the warning paragraph to "Windows only" plus an ⓘ for details.
+  - ~~Shorten the warning paragraph to "Windows only" plus an ⓘ for
+    details.~~ Done 2026-12-07 (see CHANGELOG.md).
   - Restart and Shutdown are both dangerous; give them the same style and
     tell them apart by icon and text.
   - Add Hibernate, Switch user, File Explorer (Win+E), Settings (Win+I),

@@ -1,0 +1,171 @@
+# Changelog
+
+What changed in each round of work, newest first. Upcoming work is
+tracked in [TODO.md](TODO.md).
+
+---
+
+## 2026-12-07: Round 1, step 1b: Devices screen, tappable chip, empty state
+
+- **New Devices screen**, opened by tapping the status chip, from the
+  "not connected" bar, or via Settings → Devices:
+  - Paired PCs with Connect or Disconnect, and **Forget**. Forget
+    disconnects, drops the PC from the app, then opens Android's Bluetooth
+    settings to unpair (apps can't unpair by themselves).
+  - Only computers are listed. Headphones, speakers and mice are behind
+    "Show all devices", with a note that they can't be controlled.
+  - "Pair a new PC" moved here from Settings (the wizard comes in step 1c).
+  - **Advanced:** "Remote enabled" is now "Use this phone as keyboard &
+    mouse", with a plainer description.
+- **The status chip is tappable** and has shorter labels:
+  - Connected / Waiting for PC → opens Devices.
+  - Bluetooth is turned off → Android's "turn on Bluetooth" prompt.
+  - Bluetooth stuck / Not supported → a help box explaining why.
+  - Connection lost → reconnects.
+  - Remote off → turns the remote back on.
+- **"Not connected" bar** above the tabs when a PC is saved but not
+  connected, e.g. "Not connected to RAJESHMAHESH [Connect]", or the error
+  with its fix button.
+- **Empty state:** with no PC saved and nothing connected, the control tabs
+  show "Connect to a computer" with a "Choose or pair a PC" button, instead
+  of a bare touchpad. A blocking problem (Bluetooth off, remote off, …) and
+  its fix show there first.
+- Settings' Connection section is now a single "Devices" row.
+- Tested on the phone:
+  - Chip → Devices.
+  - Disconnect → bar → Connect.
+  - Bluetooth off → chip → "Allow" prompt.
+  - The Samsung stuck state → help box.
+  - Remote off → "Turn on".
+  - Forget → Bluetooth settings opened → empty state → reconnect.
+  - 2× font: the Devices row was squeezed, so its buttons moved under the
+    name.
+
+## 2026-12-07: Round 1, step 1a: connection states and Disconnect
+
+- **Errors now have a type** (Bluetooth off, no permission, not supported,
+  service stuck, connection lost), not just a message. Step 1b uses this
+  to make the status chip do the right thing when tapped.
+- **"Phone not supported" message.** If the phone never provides the
+  Bluetooth keyboard service within 5 s, the app says "This phone doesn't
+  support acting as a Bluetooth keyboard" instead of sitting on "Service
+  off".
+- **Disconnect button** for the connected PC. It doesn't trigger
+  auto-reconnect.
+- **Saved PC that isn't paired any more is forgotten** on startup. This
+  covers a backup restored onto a new phone, and a PC unpaired while the
+  app wasn't running.
+- Tested on the phone:
+  - Disconnect: no reconnect attempts in 45 s, and no "Reconnecting…" flash.
+  - A fake saved address was cleared, with no connect attempt.
+  - Turning the PC's Bluetooth off for 10 s still auto-reconnects.
+  - Leaving it off for 100 s gives up after 5 tries with a "connection
+    lost" error that names the PC.
+- Not testable on this phone: the "not supported" message (the S24 has the
+  service). Planned for an emulator check later in Round 1.
+
+## 2026-12-07: System tab fixes
+
+- **The Screenshot button now opens Windows' snipping tool** (Win+Shift+S).
+  - Before, it sent Win+PrintScreen. Windows saved the file silently, with
+    only a split-second screen dim, so users thought nothing happened.
+  - Now the snipping overlay appears on the PC: drag to pick an area, and
+    the capture is copied to the PC's clipboard.
+  - Tested on the PC: tapping Screenshot on the phone opened the Snipping
+    Tool.
+- **Tidier System page.** The long explanation paragraph at the top was
+  replaced by a short "Windows only" label and an ⓘ button. The button
+  opens an "About these controls" box that explains:
+  - that the controls work on Windows only;
+  - how Screenshot works;
+  - why Sign Out, Restart and Shutdown need the PC free of open menus or
+    full-screen apps.
+
+## 2026-12-07: UX review and plan
+
+- Did a full feature/UX review of every screen on the phone.
+- Added [TODO.md](TODO.md), the agreed overhaul plan, in this order:
+  1. Connection overhaul (with onboarding)
+  2. PC keyboard layout
+  3. "Keep mouse active" rename and Jiggler move
+  4. Touchpad gestures
+  5. Per-tab polish
+  6. Fewer tabs
+  7. Accessibility
+  8. Release prep
+
+## 2026-12-06: Docs match the app (106b160)
+
+- **CLAUDE.md:**
+  - Describes the Send Text tab instead of the removed Phone/Laptop mode
+    toggle.
+  - Tilt-to-move, gyro sensitivity and the Phone/Laptop toggle moved to a
+    "Future ideas (NOT implemented)" section.
+- **running_method.md:** paths updated to `D:\bt-remote`, and versions
+  updated to Gradle 8.13 / AGP 8.13.0.
+- **Code cleanup:**
+  - Removed the unused gyroscope feature declaration from the manifest.
+  - Fixed a stale settings comment.
+
+## 2026-12-06: Background work and touchpad precision (0937aa4)
+
+- **Jiggler and Send Text keep running when the app is swiped away**
+  (bug 10).
+  - Problem: both used to stop when the app was removed from Recents. A
+    750-character send stopped at 116, and the Jiggler sent nothing.
+  - Fix: both now run inside the background service.
+  - Tested: a 750-character send completed and the Jiggler kept nudging
+    after the swipe.
+- **Notification controls:**
+  - While sending, the notification shows progress ("Sending text… X / Y")
+    with Pause/Resume and Stop sending buttons.
+  - While the Jiggler is on, it shows "Jiggler on" with a Stop jiggler
+    button.
+- **Wakelock:** the phone's CPU is kept awake only while sending or
+  jiggling. It is renewed in 10-minute slices and released as soon as the
+  work stops. The WAKE_LOCK permission was re-added.
+- **Touchpad precision** (bug 9), on the touchpad, the scroll strip and
+  the mini touchpad:
+  - Slow drags now move the cursor. Before, tiny movements were rounded
+    away to nothing.
+  - Left/right drift is gone.
+  - Fast flicks are no longer cut off at the maximum report size.
+
+## 2026-12-06: UI fix round C (246c280)
+
+- Settings reorganized into clear sections: Connection, Touchpad & mouse,
+  Send Text: typing, Send Text: while sending, Appearance.
+- Fixed switches that were cut off at the screen edge (Auto-clear, Pause on
+  space, Auto-scroll, Jiggler).
+- Keyboard tab alignment cleaned up.
+- The menu navigation style is now a compact dropdown instead of a large
+  side drawer.
+
+## 2026-12-06: Bluetooth off/on fix (acf6ce9)
+
+- **Turning the phone's Bluetooth off and on no longer leaves the app stuck
+  on "Failed to register HID app"** (bug 5).
+- **Status chip** shows "Bluetooth is turned off" instead of "Service off".
+- **Samsung stuck-service error:** when the phone's Bluetooth keyboard
+  service is stuck (a Samsung system issue), the app says so clearly:
+  "restart your phone".
+- **Auto-reconnect** no longer wastes retries on duplicate disconnect
+  events, and no longer restarts after giving up.
+
+## 2026-12-06: Fix round (eff367a)
+
+- Landscape layout fix.
+- Keyboard warning fix.
+- Send Text Pause/Resume.
+- First screenshot fix.
+- Reconnect race fix.
+
+## 2026-11-28: Android 16 target (1796e24)
+
+- Upgraded to compileSdk/targetSdk 36 (AGP 8.13) for Play Store compliance.
+- Added a release-signing scaffold.
+
+## 2026-08: Initial builds (89fb3fc, 6394c0e)
+
+- First version of the app.
+- UI polish, launcher icon fix and HID logging.

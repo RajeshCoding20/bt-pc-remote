@@ -1,0 +1,198 @@
+# HANDOFF: read this first in a new Claude Code session
+
+Written 2026-12-07 at the end of a long session. It records what has been
+built, fixed and verified, how it works, and how to test, so a new session
+does not need to re-investigate or re-test any of it.
+
+Also read: `CLAUDE.md` (project rules), `TODO.md` (agreed plan),
+`CHANGELOG.md` (history), `running_method.md` (build/install guide).
+
+---
+
+## 1. How the user wants to work
+
+- **Plan before changing code** when asked for a plan, and wait for approval.
+- **Test on the real phone** with logcat or screenshot evidence. "It
+  builds" is not proof.
+- **Report results before committing.** Commit and push only when the user
+  says "push".
+- **Push to both remotes:** `origin` (bt-remote) and `public-origin`
+  (bt-pc-remote), branch `main`.
+- **Commit messages** end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
+- **Never copy code** from the jqssun/android-bt-remote or Atharok/BtRemote
+  repos.
+- **Communication:** the user writes short, informal messages; reply in
+  plain, simple language.
+
+## 2. Current state
+
+- **Round 1 plan** (approved 2026-12-07) is split into four steps:
+  - 1a: connection states, Disconnect, backup restore. Done.
+  - 1b: Devices screen, tappable chip, empty state. Done.
+  - 1c: pairing wizard. Next.
+  - 1d: onboarding, notification and battery hints.
+- **Decisions for Round 1** (the user said yes to all three):
+  - The wizard may show the phone's own Bluetooth name. Show it only
+    inside the wizard.
+  - Forget opens Android's Bluetooth settings to unpair. Don't use the
+    hidden removeBond API.
+  - Battery: open the battery settings page and link a vendor guide
+    (dontkillmyapp.com). Don't use the Play-restricted
+    REQUEST_IGNORE_BATTERY_OPTIMIZATIONS popup.
+
+## 3. Test environment
+
+- **Phone:** Samsung S24 Ultra, Android 16, adb serial `RZCY91XZA0A`.
+  Package `com.btpcremote`.
+- **PC:** this same Windows laptop is the paired HID host. Its Bluetooth
+  name is RAJESHMAHESH. So effects on the PC can be checked directly from
+  here:
+  - Screenshots land in `%USERPROFILE%\Pictures\Screenshots`.
+  - Running processes: `Get-Process`.
+  - Keystrokes typed into Notepad.
+- **adb:** `D:/AndroidSDK/platform-tools/adb.exe`.
+- **Build:** run `./gradlew.bat -q assembleDebug` from `D:\bt-remote`.
+- **Install:** `adb install -r app/build/outputs/apk/debug/app-debug.apk`.
+- **In Git Bash,** set `MSYS_NO_PATHCONV=1`, or `/sdcard/...` paths get
+  mangled.
+
+### Helper script (re-create it in the scratchpad as `ui.sh`, then `source` it)
+
+```bash
+A=/d/AndroidSDK/platform-tools/adb.exe
+S=<scratchpad dir>
+export MSYS_NO_PATHCONV=1
+dump() { $A shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; $A shell cat /sdcard/u.xml | tr '>' '\n'; }
+tap_text() {   # tap first node whose text or content-desc equals $1
+  local b=$(dump | grep -E "(text|content-desc)=\"$1\"" | head -1 | grep -o 'bounds="[^"]*"' | sed -E 's/bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]"/\1 \2 \3 \4/')
+  [ -z "$b" ] && { echo "not found: $1"; return 1; }
+  set -- $b; $A shell input tap $(( ($1+$3)/2 )) $(( ($2+$4)/2 )); sleep 1.2
+}
+shot() { $A exec-out screencap -p > "$S/$1.png"; }
+swipe_up() { $A shell input swipe 540 1900 540 700 400; sleep 0.8; }
+# count real key presses sent (non-release keyboard reports)
+presses() { $A logcat -d -v time -s BluetoothHidManager | grep "sendKeyboardReport: modifiers" | grep -v "keyCodes=00 00 00 00 00 00 00 00"; }
+```
+
+### Navigation gotchas
+
+- **Tabs:** only about 4 tab labels are visible at once. Swiping on the
+  page does NOT switch tabs (the touchpad eats the swipe). Reach a tab by
+  tapping visible labels step by step, e.g.
+  `tap_text Shortcuts; tap_text Media; tap_text System`.
+- **Settings:** it is the last tab, after Present.
+- **Notification:** to expand it, run
+  `cmd statusbar expand-notifications`, then tap the "Expand" content-desc
+  (or the chevron at about 963,442). Action buttons only show when
+  expanded.
+- **"Speed: default" switch on Send Text:** tapping it toggles the custom
+  typing speed (10/s). Check its label before timing tests.
+
+### Toggling this PC's Bluetooth radio (no admin needed)
+
+To simulate the PC going away, use a PowerShell script built on WinRT
+`Windows.Devices.Radios.Radio`: `RequestAccessAsync`, `GetRadiosAsync`,
+pick the radio with Kind = Bluetooth, then `SetStateAsync('Off'|'On')`.
+The script isn't in the repo; write it to the scratchpad (`radio.ps1`).
+Turn the radio back on afterwards. When it comes back, the PC often
+reconnects to the phone by itself.
+
+`tap_text` takes a regex: escape `( )`, and write `&` as `&amp;`.
+
+### Other useful adb commands
+
+| What | Command |
+|---|---|
+| Doze test | `dumpsys battery unplug` + `dumpsys deviceidle force-idle`. Undo: `dumpsys deviceidle unforce`, `dumpsys battery reset` |
+| Bluetooth off/on | `cmd bluetooth_manager disable` / `enable` |
+| Clear the Samsung HID wedge | `am force-stop com.android.bluetooth` |
+| Font scale | `settings put system font_scale 2.0` (reset to 1.0) |
+| Landscape | `settings put system accelerometer_rotation 0` + `user_rotation 1`. Reset: `accelerometer_rotation 1` |
+| Wakelock check | `dumpsys power \| grep BtPcRemote:work` |
+
+Always restore the phone settings after testing.
+
+## 4. Architecture (as of now)
+
+- **`service/BtRemoteHidService`** (LifecycleService, foreground,
+  connectedDevice type):
+  - Owns `BluetoothHidManager` and `SettingsRepository`.
+  - Attaches `HidBridge` and `RemoteSession`.
+  - Builds the single notification. It combines connection state, send
+    progress and Jiggler state, with updates throttled to 400 ms. Actions:
+    Pause/Resume/Stop sending and Stop jiggler, sent as service intents.
+  - Holds a PARTIAL_WAKE_LOCK only while busy (sending or Jiggler on), in
+    10-minute slices renewed every 9 minutes.
+- **`hid/BluetoothHidManager`:**
+  - The `connectionState` StateFlow is the single source of truth.
+  - managerScope runs on Main.
+  - Handles Bluetooth on/off (500 ms settle on STATE_ON, closes the proxy
+    on off).
+  - Guards `registerApp` with a flag, and errors after a 3 s confirm
+    timeout ("Phone's Bluetooth keyboard service is stuck — restart your
+    phone").
+  - Reconnect uses backoff and ignores duplicate DISCONNECTED callbacks.
+- **`hid/HidBridge`:** a process-wide singleton the UI uses to send
+  reports. `pressKeyComboPaced` puts a 20 ms gap between press and release,
+  for system hotkeys.
+- **`session/RemoteSession`** (object): the Jiggler loop and the Send Text
+  typing loop, plus all their state as StateFlows. It runs on the service's
+  scope, so it survives the UI being swiped away. AppViewModel only
+  delegates to it.
+- **`ui/touch/MotionAccumulator`:** carries sub-pixel remainders, truncates
+  symmetrically, and splits movement beyond ±127. Used by the Touchpad
+  drag, the ScrollStrip and the MiniTouchpadStrip.
+- **`ConnectionState.Error`** has an `ErrorKind`: BLUETOOTH_OFF,
+  NO_BLUETOOTH, NO_PERMISSION, NOT_SUPPORTED, SERVICE_STUCK or
+  CONNECTION_LOST (which carries the device). Never parse `message`.
+- **NOT_SUPPORTED** is raised when no HID_DEVICE proxy arrives within 5 s
+  (`getProfileProxy` returns true even on phones without the profile).
+- **Disconnect:** `BluetoothHidManager.disconnect()` sets
+  `userDisconnectedAddress`, so its DISCONNECTING/DISCONNECTED go straight
+  to Idle with no reconnect. A connect by us or by the PC clears it.
+- **`ui/ConnectionStatusChip.kt`:** `connectionFix()` picks the one fix for
+  a state. The chip, the NotConnectedBar and the ConnectToComputerEmptyState
+  all use it. The bar and empty state follow the state 800 ms late, so the
+  Idle at launch doesn't flash.
+- **Devices** is a route (`DEVICES_ROUTE`), not a tab:
+  `ui/screens/DevicesScreen.kt`. Settings only links to it.
+- **`ui/components/SettingRows.kt`:** shared Material 3 rows
+  (SwitchListItem, ChoiceListItem, SliderListItem, StepperListItem). Use
+  them for any new settings rows.
+- **Navigation:** a tab row by default, or a dropdown menu in "Menu"
+  navigation style.
+
+## 5. Fixed and verified (don't re-test unless the code changes)
+
+| Item | Fix | Verified how |
+|---|---|---|
+| Bug 5: BT off/on stuck at "Failed to register HID app" | Proxy closed on off, single registerApp, 3 s timeout leads to an actionable error | Logcat showed exactly one registerApp per BT-on, including quick 3–4× toggles. The Samsung native wedge (no app fix; needs a BT process restart or phone reboot) is a platform limit; the user accepted it |
+| Reconnect loop / duplicate DISCONNECTED | State-based guards | Logcat, with PC Bluetooth turned off and on |
+| Bug 9: touchpad rounding | MotionAccumulator | 100 × 1 px steps at 0.3× speed gave exactly +30 / −30 (old code gave 0). Fast moves split into 127-sized reports |
+| Bug 10: Jiggler and Send Text die on swipe from Recents | Moved into RemoteSession in the service | After the swipe: 750/750 keystrokes sent, Jiggler nudges kept firing every 30 s |
+| Notification Pause/Resume/Stop and Stop jiggler | Service intents | Pause gave 0 keys over 6 s, Resume continued, Stop halted, wakelock released |
+| Wakelock held only while busy | — | Seen in `dumpsys power` while the Jiggler was on; "released" in logcat when it stopped |
+| Screenshot button "does nothing" | Now Win+Shift+S (snipping overlay). Win+PrtScn did work but saved silently | PC: the SnippingTool process started when tapped on the phone |
+| System page text clutter | "Windows only" plus an ⓘ dialog | Screenshot reviewed |
+| Settings layout, switch cut-offs, dropdown nav | Round C | Screenshots, including landscape and 2× font |
+| Round 1 step 1a: Disconnect doesn't auto-reconnect; unpaired saved PC cleared; real drop still reconnects; gives up as CONNECTION_LOST | See CHANGELOG | Logcat. PC Bluetooth toggled from this laptop with the WinRT Radio API (see below) |
+| Round 1 step 1b: Devices screen, chip actions, bar, empty state, Forget | See CHANGELOG | Screenshots + logcat, including 2× font |
+
+**Known limitations the user accepted:**
+- The wakelock test ran on USB power (USB can keep the CPU awake).
+- "Overwrite" breaks mid-word at the largest font size.
+- "Right Click" truncates at the largest font size.
+
+**Never verified:** that Lock, Sign Out, Shutdown and Restart actually fire
+on the PC. This is deliberately deferred; it's listed in TODO.md Round 8.
+
+## 6. Decisions already made (don't re-ask)
+
+- **No automatic clipboard reading.** Send Text is paste-into-box-then-send.
+- **Tilt-to-move, gyro sensitivity and the Phone/Laptop toggle** are future
+  ideas only (CLAUDE.md "Future ideas").
+- **Bug 5 Samsung wedge:** a single 3 s timeout, then "restart your phone".
+  No retry loop.
+- **Mouse movement stays in pixels** (dp scaling was deferred).
+- **Round order is fixed in TODO.md:** 1 connection overhaul, 2 keyboard
+  layout, 3–6 the remaining review items, 7 accessibility, 8 release prep.

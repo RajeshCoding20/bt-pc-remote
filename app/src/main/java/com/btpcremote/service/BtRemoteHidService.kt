@@ -167,17 +167,30 @@ class BtRemoteHidService : LifecycleService() {
     private fun attemptAutoConnect() {
         val adapter = ContextCompat.getSystemService(this, BluetoothManager::class.java)?.adapter
         val bonded = try {
-            adapter?.bondedDevices.orEmpty()
+            adapter?.bondedDevices
         } catch (e: SecurityException) {
             Log.w(TAG, "attemptAutoConnect: BLUETOOTH_CONNECT not granted, cannot read bonded devices", e)
-            emptySet<BluetoothDevice>()
+            null
         }
+        // null = couldn't read the list at all. Don't treat that as "nothing
+        // paired", or the cleanup below would wipe a perfectly good saved PC.
+        if (bonded == null) return
         Log.i(TAG, "attemptAutoConnect: bonded devices = ${bonded.map { "${it.name}(${it.address})" }}")
-        if (bonded.isEmpty()) {
-            Log.d(TAG, "attemptAutoConnect: no bonded devices, nothing to reconnect to")
-            return
-        }
         lifecycleScope.launch {
+            val lastAddress = settingsRepository.settings.first().lastConnectedDeviceAddress
+            if (lastAddress != null && bonded.none { it.address == lastAddress }) {
+                // The saved PC isn't paired with this phone: it was unpaired
+                // while the app wasn't running, or Android's backup restored
+                // the app's settings onto a new phone. Forget it, so the app
+                // doesn't keep pointing at a PC it can never reach.
+                Log.i(TAG, "attemptAutoConnect: saved device $lastAddress is not bonded - clearing it")
+                settingsRepository.clearLastConnectedDeviceIfMatches(lastAddress)
+                return@launch
+            }
+            if (bonded.isEmpty()) {
+                Log.d(TAG, "attemptAutoConnect: no bonded devices, nothing to reconnect to")
+                return@launch
+            }
             if (hidManager.connectionState.value != ConnectionState.Idle) {
                 // Something else (a fast host-initiated reconnect, another
                 // trigger) already moved us on since readyForAutoConnect fired -
@@ -185,7 +198,6 @@ class BtRemoteHidService : LifecycleService() {
                 Log.d(TAG, "attemptAutoConnect: no longer idle (${hidManager.connectionState.value}), skipping")
                 return@launch
             }
-            val lastAddress = settingsRepository.settings.first().lastConnectedDeviceAddress
             Log.i(TAG, "attemptAutoConnect: lastConnectedDeviceAddress = $lastAddress")
             val lastMatch = bonded.firstOrNull { it.address == lastAddress }
             if (lastMatch != null) {

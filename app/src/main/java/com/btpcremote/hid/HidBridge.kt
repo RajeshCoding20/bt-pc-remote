@@ -105,4 +105,9 @@ object HidBridge {
     fun connectToDevice(device: BluetoothDevice) {
         manager?.connect(device)
     }
+
+    /** Disconnects from the current PC without triggering auto-reconnect. */
+    fun disconnect() {
+        manager?.disconnect()
+    }
 }

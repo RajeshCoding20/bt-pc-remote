@@ -28,7 +28,37 @@ sealed interface ConnectionState {
     /** Was connected, link dropped; auto-reconnect is being attempted. */
     data class Reconnecting(val device: BluetoothDevice) : ConnectionState
 
-    data class Error(val message: String) : ConnectionState
+    /**
+     * Something stops the remote from working. [kind] says what, so the UI
+     * can react to it (e.g. offer to turn Bluetooth on) instead of parsing
+     * [message], which is only for display. [device] is set for
+     * [ErrorKind.CONNECTION_LOST]: the PC auto-reconnect gave up on.
+     */
+    data class Error(
+        val kind: ErrorKind,
+        val message: String,
+        val device: BluetoothDevice? = null
+    ) : ConnectionState
+}
+
+enum class ErrorKind {
+    /** The phone's Bluetooth is switched off. */
+    BLUETOOTH_OFF,
+
+    /** The phone has no Bluetooth radio at all. */
+    NO_BLUETOOTH,
+
+    /** The "Nearby devices" (BLUETOOTH_CONNECT) permission isn't granted. */
+    NO_PERMISSION,
+
+    /** The phone has no Bluetooth HID Device profile, so it can't act as a keyboard. */
+    NOT_SUPPORTED,
+
+    /** The HID profile exists but its registration never completes (Samsung native wedge, bug 5). */
+    SERVICE_STUCK,
+
+    /** A live link dropped and auto-reconnect gave up. */
+    CONNECTION_LOST
 }
 
 fun ConnectionState.deviceOrNull(): BluetoothDevice? = when (this) {

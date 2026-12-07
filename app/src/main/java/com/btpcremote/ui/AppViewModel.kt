@@ -20,6 +20,7 @@ import com.btpcremote.data.NavigationStyle
 import com.btpcremote.data.SettingsRepository
 import com.btpcremote.hid.ConnectionState
 import com.btpcremote.hid.HidBridge
+import com.btpcremote.hid.deviceOrNull
 import com.btpcremote.session.RemoteSession
 import com.btpcremote.hid.HidKeyCodes
 import com.btpcremote.hid.KeyStroke
@@ -44,6 +45,15 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     val settings: StateFlow<AppSettings> = settingsRepository.settings
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppSettings())
+
+    /**
+     * Same settings, but null until DataStore has actually been read. The
+     * "Connect to a computer" empty state keys off "no saved PC", and the
+     * defaults in [settings] say exactly that for the first frames after
+     * launch - this stops it flashing up for users who do have a saved PC.
+     */
+    val loadedSettings: StateFlow<AppSettings?> = settingsRepository.settings
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     // Send Text and Jiggler state now lives in RemoteSession, which runs in
     // the foreground service - see its kdoc. These are pass-throughs so the
@@ -260,6 +270,24 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     /** Explicitly (re)connects to an already-bonded device from the Settings list. */
     fun connectToDevice(device: BluetoothDevice) {
         HidBridge.connectToDevice(device)
+    }
+
+    /** User-initiated disconnect; the manager won't auto-reconnect after it. */
+    fun disconnectDevice() {
+        HidBridge.disconnect()
+    }
+
+    /**
+     * App-side "forget": disconnect if it's the current PC (stopping any
+     * reconnect) and drop it as the saved PC. The OS-level unpair happens in
+     * Android's Bluetooth settings, which the Devices screen opens next -
+     * apps have no supported API to remove a bond themselves.
+     */
+    fun forgetDevice(device: BluetoothDevice) {
+        val state = connectionState.value
+        val current = state.deviceOrNull() ?: (state as? ConnectionState.Error)?.device
+        if (current?.address == device.address) HidBridge.disconnect()
+        viewModelScope.launch { settingsRepository.clearLastConnectedDeviceIfMatches(device.address) }
     }
 
     @SuppressLint("MissingPermission")

@@ -1,5 +1,18 @@
 package com.btpcremote.ui
 
+import android.bluetooth.BluetoothAdapter
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.platform.LocalContext
+import com.btpcremote.hid.ConnectionState
+import com.btpcremote.hid.ErrorKind
+import com.btpcremote.ui.screens.DevicesScreen
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -71,6 +84,7 @@ fun AppScreen(viewModel: AppViewModel = viewModel()) {
     val jigglerEnabled by viewModel.jigglerEnabled.collectAsStateWithLifecycle()
     val sendFailure by viewModel.sendFailure.collectAsStateWithLifecycle()
     val bluetoothPermissionGranted by viewModel.bluetoothPermissionGranted.collectAsStateWithLifecycle()
+    val loadedSettings by viewModel.loadedSettings.collectAsStateWithLifecycle()
 
     val navController = rememberNavController()
     val tabs = AppDestination.entries
@@ -78,6 +92,67 @@ fun AppScreen(viewModel: AppViewModel = viewModel()) {
     val currentRoute = backStackEntry?.destination?.route ?: AppDestination.Touchpad.route
     val selectedTabIndex = tabs.indexOfFirst { it.route == currentRoute }.coerceAtLeast(0)
     val useHamburgerNav = settings.navigationStyle == NavigationStyle.HAMBURGER
+    val onDevices = currentRoute == DEVICES_ROUTE
+    // Tabs that send input to the PC - where "not connected" matters.
+    val onControlTab = !onDevices && currentRoute != AppDestination.Settings.route
+
+    // ---- Connection: chip, "not connected" bar, empty state ----
+    val context = LocalContext.current
+    val bluetoothOff = isBluetoothOff(context)
+    val fix = connectionFix(connectionState, settings.remoteEnabled, bluetoothOff)
+    var helpKind by remember { mutableStateOf<ErrorKind?>(null) }
+    val enableBluetoothLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { /* The adapter broadcast moves the state on; nothing to do here. */ }
+    fun openDevices() = navController.navigate(DEVICES_ROUTE) { launchSingleTop = true }
+    fun runFix(f: ConnectionFix) {
+        when (f) {
+            ConnectionFix.TurnOnBluetooth -> try {
+                enableBluetoothLauncher.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE))
+            } catch (e: SecurityException) {
+                openDevices()
+            } catch (e: ActivityNotFoundException) {
+                openDevices()
+            }
+            ConnectionFix.TurnOnRemote -> viewModel.setRemoteEnabled(true)
+            is ConnectionFix.ShowHelp -> helpKind = f.kind
+            is ConnectionFix.Connect -> viewModel.connectToDevice(f.device)
+            ConnectionFix.OpenDevices -> openDevices()
+        }
+    }
+    // The bar and empty state follow the state with a short delay, so the
+    // brief Idle between "registered" and "auto-connecting" at every launch
+    // doesn't flash "Not connected" (the chip still shows every state live).
+    val settledState by produceState<ConnectionState>(connectionState, connectionState) {
+        if (connectionState !is ConnectionState.Connected) delay(STATE_SETTLE_MS)
+        value = connectionState
+    }
+    val linkActive = settledState is ConnectionState.Connected ||
+        settledState is ConnectionState.Connecting ||
+        settledState is ConnectionState.Reconnecting
+    val savedAddress = loadedSettings?.lastConnectedDeviceAddress
+    val showEmptyState = onControlTab && loadedSettings != null && savedAddress == null && !linkActive
+    val settledFix = connectionFix(settledState, settings.remoteEnabled, bluetoothOff)
+    // Text + action for the slim bar, when a PC is saved but not connected.
+    val notConnectedBar: Pair<String, Pair<String, () -> Unit>>? =
+        if (!onControlTab || savedAddress == null || linkActive) null
+        else when (val st = settledState) {
+            is ConnectionState.Idle -> {
+                val savedName = loadedSettings?.lastConnectedDeviceName ?: "your PC"
+                val saved = bondedDevices.firstOrNull { it.address == savedAddress }
+                "Not connected to $savedName" to (
+                    "Connect" to { if (saved != null) viewModel.connectToDevice(saved) else openDevices() }
+                )
+            }
+            is ConnectionState.Error -> st.message to (settledFix.buttonLabel() to { runFix(settledFix) })
+            is ConnectionState.Unregistered -> when (settledFix) {
+                ConnectionFix.TurnOnRemote -> "The remote is turned off" to ("Turn on" to { runFix(settledFix) })
+                ConnectionFix.TurnOnBluetooth ->
+                    "Bluetooth is turned off" to (settledFix.buttonLabel() to { runFix(settledFix) })
+                else -> null
+            }
+            else -> null
+        }
     val imeVisible = WindowInsets.isImeVisible
     var menuExpanded by remember { mutableStateOf(false) }
 
@@ -111,7 +186,11 @@ fun AppScreen(viewModel: AppViewModel = viewModel()) {
                 Column(if (hideTopBarForIme) Modifier.statusBarsPadding() else Modifier) {
                     if (!hideTopBarForIme) TopAppBar(
                         navigationIcon = {
-                            if (useHamburgerNav) {
+                            if (onDevices) {
+                                IconButton(onClick = { navController.popBackStack() }) {
+                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                                }
+                            } else if (useHamburgerNav) {
                                 // Compact dropdown anchored to the menu icon -
                                 // only as wide as its labels and as tall as its
                                 // 8 items. Replaces a ModalNavigationDrawer
@@ -160,14 +239,24 @@ fun AppScreen(viewModel: AppViewModel = viewModel()) {
                         // titles the bar with the current screen instead.
                         title = {
                             Text(
-                                if (useHamburgerNav) stringResource(tabs[selectedTabIndex].labelRes)
-                                else stringResource(R.string.app_name),
+                                when {
+                                    onDevices -> "Devices"
+                                    useHamburgerNav -> stringResource(tabs[selectedTabIndex].labelRes)
+                                    else -> stringResource(R.string.app_name)
+                                },
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                         },
                         actions = {
-                            ConnectionStatusChip(connectionState)
+                            // On Devices itself, "open Devices" would do nothing.
+                            val chipFix = if (onDevices && fix == ConnectionFix.OpenDevices) null else fix
+                            ConnectionStatusChip(
+                                state = connectionState,
+                                label = chipLabel(connectionState, settings.remoteEnabled, bluetoothOff),
+                                actionLabel = chipFix?.buttonLabel() ?: "Connection status",
+                                onClick = { chipFix?.let(::runFix) }
+                            )
                         }
                     )
                     if (!bluetoothPermissionGranted) {
@@ -177,7 +266,10 @@ fun AppScreen(viewModel: AppViewModel = viewModel()) {
                     // its ~72dp is worth more to the text box than to tabs
                     // you can't reach mid-typing anyway.
                     val hideTabsForIme = imeVisible && currentRoute == AppDestination.SendText.route
-                    if (!useHamburgerNav && !hideTabsForIme) {
+                    if (!showEmptyState) notConnectedBar?.let { (text, action) ->
+                        NotConnectedBar(text = text, actionLabel = action.first, onAction = action.second)
+                    }
+                    if (!useHamburgerNav && !hideTabsForIme && !onDevices) {
                         ScrollableTabRow(selectedTabIndex = selectedTabIndex) {
                             tabs.forEachIndexed { index, destination ->
                                 Tab(
@@ -214,7 +306,7 @@ fun AppScreen(viewModel: AppViewModel = viewModel()) {
                 // sitting right in the swipe-up-for-home strip. This pads the
                 // bar's actual content up above that inset instead.
                 Column(modifier = Modifier.navigationBarsPadding()) {
-                    if (mouseToggleRelevant) {
+                    if (mouseToggleRelevant && !showEmptyState && !onDevices) {
                         Row(
                             modifier = Modifier.padding(horizontal = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -227,7 +319,7 @@ fun AppScreen(viewModel: AppViewModel = viewModel()) {
                             MiniTouchpadStrip(mouseSpeed = settings.mouseSpeed)
                         }
                     }
-                    if (quickKeysBarRelevant) {
+                    if (quickKeysBarRelevant && !showEmptyState) {
                         // Touchpad already has its own drag-based scroll
                         // strip for navigating around a screen - a second,
                         // redundant D-pad here was just clutter.
@@ -236,15 +328,18 @@ fun AppScreen(viewModel: AppViewModel = viewModel()) {
                 }
             }
         ) { innerPadding ->
+          Box(
+              modifier = Modifier
+                  .padding(innerPadding)
+                  .consumeWindowInsets(innerPadding)
+          ) {
             NavHost(
                 navController = navController,
                 startDestination = AppDestination.Touchpad.route,
                 // consumeWindowInsets: tells inset-aware children (Send Text's
                 // imePadding) that the Scaffold already padded for the nav
                 // bar/bottom bar, so it isn't counted a second time.
-                modifier = Modifier
-                    .padding(innerPadding)
-                    .consumeWindowInsets(innerPadding)
+                modifier = Modifier.fillMaxSize()
             ) {
                 composable(AppDestination.Touchpad.route) {
                     TouchpadScreen(
@@ -296,15 +391,25 @@ fun AppScreen(viewModel: AppViewModel = viewModel()) {
                     )
                 }
                 composable(AppDestination.Presentation.route) { PresentationScreen() }
+                composable(DEVICES_ROUTE) {
+                    DevicesScreen(
+                        connectionState = connectionState,
+                        bondedDevices = bondedDevices,
+                        lastConnectedAddress = settings.lastConnectedDeviceAddress,
+                        remoteEnabled = settings.remoteEnabled,
+                        onConnect = viewModel::connectToDevice,
+                        onDisconnect = viewModel::disconnectDevice,
+                        onForget = viewModel::forgetDevice,
+                        onRefresh = viewModel::refreshBondedDevices,
+                        onRemoteEnabledChange = viewModel::setRemoteEnabled
+                    )
+                }
                 composable(AppDestination.Settings.route) {
                     SettingsScreen(
                         settings = settings,
-                        bondedDevices = bondedDevices,
+                        onOpenDevices = ::openDevices,
                         onMouseSpeedChange = viewModel::setMouseSpeed,
                         onScrollSpeedChange = viewModel::setScrollSpeed,
-                        onConnectToDevice = viewModel::connectToDevice,
-                        onRefreshDevices = viewModel::refreshBondedDevices,
-                        onRemoteEnabledChange = viewModel::setRemoteEnabled,
                         onNavigationStyleChange = viewModel::setNavigationStyle,
                         onAutoClearAfterSendChange = viewModel::setAutoClearAfterSend,
                         onAutoClearSendIntervalChange = viewModel::setAutoClearSendInterval,
@@ -320,6 +425,24 @@ fun AppScreen(viewModel: AppViewModel = viewModel()) {
                     )
                 }
             }
+            if (showEmptyState) {
+                ConnectToComputerEmptyState(
+                    problem = (settledState as? ConnectionState.Error)?.message
+                        ?: chipLabel(settledState, settings.remoteEnabled, bluetoothOff)
+                            .takeIf { settledState is ConnectionState.Unregistered },
+                    fix = settledFix,
+                    onFix = { runFix(settledFix) },
+                    onOpenDevices = ::openDevices
+                )
+            }
+          }
         }
     }
+
+    helpKind?.let { kind -> ConnectionHelpDialog(kind = kind, onDismiss = { helpKind = null }) }
 }
+
+/** Devices is a full screen reached from the chip / Settings, not a tab. */
+const val DEVICES_ROUTE = "devices"
+
+private const val STATE_SETTLE_MS = 800L

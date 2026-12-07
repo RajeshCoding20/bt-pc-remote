@@ -117,6 +117,13 @@ class BluetoothHidManager(private val context: Context) {
     private var registrationConfirmJob: Job? = null
     private var stateOnJob: Job? = null
 
+    // Pending "did the HID_DEVICE proxy ever arrive?" check - see startInternal().
+    private var proxyTimeoutJob: Job? = null
+
+    // Address of the PC the user just tapped Disconnect on. Its next
+    // DISCONNECTED callback is expected and must not start auto-reconnect.
+    private var userDisconnectedAddress: String? = null
+
     // Whether the adapter is currently ON as far as we know. While false, the
     // off/turning-off handler is authoritative: late callbacks from the dying
     // stack (onServiceDisconnected, onConnectionStateChanged(DISCONNECTED),
@@ -180,6 +187,7 @@ class BluetoothHidManager(private val context: Context) {
                 stateOnJob?.cancel()
                 cancelReconnect()
                 cancelRegistrationConfirm()
+                cancelProxyTimeout()
                 appRegistered = false
                 pendingStop = false
                 // Close the proxy, don't just forget it: an unclosed proxy is
@@ -195,7 +203,7 @@ class BluetoothHidManager(private val context: Context) {
                     }
                 }
                 hidDevice = null
-                _connectionState.value = ConnectionState.Error(BLUETOOTH_OFF_MESSAGE)
+                _connectionState.value = ConnectionState.Error(ErrorKind.BLUETOOTH_OFF, BLUETOOTH_OFF_MESSAGE)
             }
             else -> Unit
         }
@@ -211,7 +219,12 @@ class BluetoothHidManager(private val context: Context) {
         // Only care if this is the device we're currently connected/connecting/
         // retrying against - unrelated devices (earbuds, etc.) unbonding is none
         // of this class's business.
-        val trackedDevice = _connectionState.value.deviceOrNull() ?: return
+        // Error(CONNECTION_LOST) counts too: auto-reconnect gave up, but the
+        // device is still the one remembered for next time.
+        val current = _connectionState.value
+        val trackedDevice = current.deviceOrNull()
+            ?: (current as? ConnectionState.Error)?.device
+            ?: return
         if (trackedDevice.address != device.address) return
 
         Log.w(TAG, "handleBondStateChanged: ${device.address} was unbonded - abandoning reconnect")
@@ -234,6 +247,7 @@ class BluetoothHidManager(private val context: Context) {
                 return
             }
             Log.d(TAG, "onServiceConnected: HID_DEVICE profile proxy obtained")
+            cancelProxyTimeout()
             hidDevice = hid
             if (!adapterOn) {
                 Log.d(TAG, "onServiceConnected: adapter not on, deferring registerApp() to STATE_ON")
@@ -296,11 +310,17 @@ class BluetoothHidManager(private val context: Context) {
             _connectionState.value = when (state) {
                 BluetoothProfile.STATE_CONNECTING -> ConnectionState.Connecting(device)
                 BluetoothProfile.STATE_CONNECTED -> {
-                    // A real link landed - the retry sequence (if any) is done.
+                    // A real link landed - the retry sequence (if any) is done,
+                    // and any earlier user Disconnect no longer applies.
                     cancelReconnect()
+                    userDisconnectedAddress = null
                     ConnectionState.Connected(device)
                 }
-                BluetoothProfile.STATE_DISCONNECTING -> ConnectionState.Reconnecting(device)
+                BluetoothProfile.STATE_DISCONNECTING ->
+                    // After the user's own Disconnect, "Reconnecting…" would be
+                    // a lie - nothing will reconnect. Go straight to idle.
+                    if (device.address == userDisconnectedAddress) ConnectionState.Idle
+                    else ConnectionState.Reconnecting(device)
                 BluetoothProfile.STATE_DISCONNECTED -> {
                     // The stack reports each drop twice (~20ms apart, seen on
                     // device). Only a drop from a live/in-progress link to this
@@ -310,6 +330,16 @@ class BluetoothHidManager(private val context: Context) {
                     // loop - an endless Lost connection / Reconnecting cycle.
                     val prev = _connectionState.value
                     val sameDevice = prev.deviceOrNull()?.address == device.address
+                    if (device.address == userDisconnectedAddress) {
+                        // The user tapped Disconnect: this drop is wanted, so
+                        // no reconnect. The flag stays set so the duplicate
+                        // DISCONNECTED that follows is ignored too; a new
+                        // connect (by us or the PC) clears it.
+                        Log.i(TAG, "onConnectionStateChanged: DISCONNECTED after user Disconnect - not reconnecting")
+                        cancelReconnect()
+                        _connectionState.value = ConnectionState.Idle
+                        return
+                    }
                     when {
                         prev is ConnectionState.Reconnecting && sameDevice && reconnectJob?.isActive == true -> {
                             Log.d(TAG, "onConnectionStateChanged: duplicate DISCONNECTED while retry pending - ignoring")
@@ -382,7 +412,7 @@ class BluetoothHidManager(private val context: Context) {
         val adapter = bluetoothAdapter
         if (adapter == null) {
             Log.e(TAG, "startInternal: BluetoothAdapter is null - no Bluetooth radio on this device")
-            _connectionState.value = ConnectionState.Error("Bluetooth not available on this device")
+            _connectionState.value = ConnectionState.Error(ErrorKind.NO_BLUETOOTH, "Bluetooth not available on this device")
             return
         }
 
@@ -393,7 +423,7 @@ class BluetoothHidManager(private val context: Context) {
             // here, the permission MainActivity requested wasn't actually granted
             // (or was revoked) by the time the service started.
             Log.e(TAG, "startInternal: BLUETOOTH_CONNECT not granted, cannot read adapter state", e)
-            _connectionState.value = ConnectionState.Error("Missing Bluetooth permission")
+            _connectionState.value = ConnectionState.Error(ErrorKind.NO_PERMISSION, "Missing Bluetooth permission")
             return
         }
         Log.d(TAG, "startInternal: adapter present, isEnabled=$enabled")
@@ -401,7 +431,7 @@ class BluetoothHidManager(private val context: Context) {
         if (!enabled) {
             Log.w(TAG, "startInternal: Bluetooth is off - will retry automatically via ACTION_STATE_CHANGED")
             adapterOn = false
-            _connectionState.value = ConnectionState.Error(BLUETOOTH_OFF_MESSAGE)
+            _connectionState.value = ConnectionState.Error(ErrorKind.BLUETOOTH_OFF, BLUETOOTH_OFF_MESSAGE)
             return
         }
         adapterOn = true
@@ -416,12 +446,34 @@ class BluetoothHidManager(private val context: Context) {
             return
         }
 
+        if (proxyTimeoutJob?.isActive == true) {
+            Log.d(TAG, "startInternal: proxy request already pending, not requesting another")
+            return
+        }
         Log.d(TAG, "startInternal: requesting HID_DEVICE profile proxy")
         val requested = adapter.getProfileProxy(context, profileListener, BluetoothProfile.HID_DEVICE)
         Log.d(TAG, "startInternal: getProfileProxy() returned $requested")
         if (!requested) {
-            _connectionState.value = ConnectionState.Error("Could not request HID profile proxy")
+            _connectionState.value = ConnectionState.Error(ErrorKind.NOT_SUPPORTED, NOT_SUPPORTED_MESSAGE)
+            return
         }
+        // getProfileProxy() returns true even on phones whose firmware leaves
+        // the HID Device profile out - the bind then simply never completes
+        // and onServiceConnected never fires. Without this, such a phone sat
+        // on "Service off" forever with no explanation. If the proxy does
+        // arrive late, onServiceConnected carries on normally and the state
+        // moves on from this error by itself.
+        proxyTimeoutJob = managerScope.launch {
+            delay(PROXY_CONNECT_TIMEOUT_MS)
+            if (!adapterOn || hidDevice != null) return@launch
+            Log.e(TAG, "startInternal: no HID_DEVICE proxy after ${PROXY_CONNECT_TIMEOUT_MS}ms - profile not supported on this phone")
+            _connectionState.value = ConnectionState.Error(ErrorKind.NOT_SUPPORTED, NOT_SUPPORTED_MESSAGE)
+        }
+    }
+
+    private fun cancelProxyTimeout() {
+        proxyTimeoutJob?.cancel()
+        proxyTimeoutJob = null
     }
 
     @SuppressLint("MissingPermission")
@@ -450,11 +502,11 @@ class BluetoothHidManager(private val context: Context) {
                 delay(REGISTER_CONFIRM_TIMEOUT_MS)
                 if (!adapterOn || hidDevice !== proxy) return@launch
                 Log.e(TAG, "registerApp: no onAppStatusChanged within ${REGISTER_CONFIRM_TIMEOUT_MS}ms - native HID stack wedged")
-                _connectionState.value = ConnectionState.Error(HID_STACK_STUCK_MESSAGE)
+                _connectionState.value = ConnectionState.Error(ErrorKind.SERVICE_STUCK, HID_STACK_STUCK_MESSAGE)
             }
             return
         }
-        _connectionState.value = ConnectionState.Error(HID_STACK_STUCK_MESSAGE)
+        _connectionState.value = ConnectionState.Error(ErrorKind.SERVICE_STUCK, HID_STACK_STUCK_MESSAGE)
     }
 
     private fun cancelRegistrationConfirm() {
@@ -472,7 +524,43 @@ class BluetoothHidManager(private val context: Context) {
     fun connect(device: BluetoothDevice) {
         Log.d(TAG, "connect: requesting connection to ${device.address} (explicit)")
         cancelReconnect()
+        userDisconnectedAddress = null
         connectInternal(device)
+    }
+
+    /**
+     * User-initiated disconnect from the current PC. Unlike a link drop, this
+     * must NOT start auto-reconnect: [userDisconnectedAddress] marks the
+     * DISCONNECTED callback that follows as wanted. If there's no live link
+     * (a reconnect retry pending, or auto-reconnect already gave up), there's
+     * nothing to tear down - just stop retrying and go idle.
+     */
+    @SuppressLint("MissingPermission")
+    fun disconnect() {
+        val state = _connectionState.value
+        val device = state.deviceOrNull() ?: (state as? ConnectionState.Error)?.device
+        cancelReconnect()
+        if (device == null) {
+            Log.d(TAG, "disconnect: no device in state=$state, nothing to do")
+            return
+        }
+        val proxy = hidDevice
+        if ((state is ConnectionState.Connected || state is ConnectionState.Connecting) && proxy != null) {
+            userDisconnectedAddress = device.address
+            val ok = try {
+                proxy.disconnect(device)
+            } catch (e: SecurityException) {
+                Log.e(TAG, "disconnect: disconnect(${device.address}) threw SecurityException", e)
+                false
+            }
+            Log.i(TAG, "disconnect: disconnect(${device.address}) returned $ok")
+            if (ok) return
+            // Rejected: no DISCONNECTED callback will come. Drop the flag so
+            // it can't swallow a later, genuine drop.
+            userDisconnectedAddress = null
+        }
+        Log.i(TAG, "disconnect: no live link to ${device.address}, going idle")
+        _connectionState.value = ConnectionState.Idle
     }
 
     @SuppressLint("MissingPermission")
@@ -504,7 +592,11 @@ class BluetoothHidManager(private val context: Context) {
         if (reconnectAttempts >= MAX_RECONNECT_ATTEMPTS) {
             Log.w(TAG, "scheduleReconnect: giving up on ${device.address} after $reconnectAttempts attempts")
             cancelReconnect()
-            return ConnectionState.Error("Lost connection to ${deviceLabel(device)} - reconnect it from Settings")
+            return ConnectionState.Error(
+                ErrorKind.CONNECTION_LOST,
+                "Lost connection to ${deviceLabel(device)}",
+                device
+            )
         }
         reconnectAttempts++
         val delayMs = min(
@@ -591,6 +683,7 @@ class BluetoothHidManager(private val context: Context) {
         pendingStop = false
         appRegistered = false
         cancelRegistrationConfirm()
+        cancelProxyTimeout()
         val proxy = hidDevice
         if (proxy != null) {
             bluetoothAdapter?.closeProfileProxy(BluetoothProfile.HID_DEVICE, proxy)
@@ -684,6 +777,12 @@ class BluetoothHidManager(private val context: Context) {
         const val BLUETOOTH_OFF_MESSAGE = "Bluetooth is turned off"
 
         const val HID_STACK_STUCK_MESSAGE = "Phone's Bluetooth keyboard service is stuck — restart your phone"
+        const val NOT_SUPPORTED_MESSAGE = "This phone doesn't support acting as a Bluetooth keyboard"
+
+        // How long to wait for the HID_DEVICE profile proxy before deciding the
+        // phone doesn't have the profile. Binding normally takes well under a
+        // second; 5 s leaves room for a slow stack right after Bluetooth on.
+        private const val PROXY_CONNECT_TIMEOUT_MS = 5_000L
         private const val REGISTER_CONFIRM_TIMEOUT_MS = 3_000L
         private const val STATE_ON_SETTLE_MS = 500L
 

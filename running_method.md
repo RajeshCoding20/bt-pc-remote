@@ -327,10 +327,12 @@ keyboard/mouse), so pairing is initiated the same way you'd pair any
 Bluetooth keyboard.
 
 1. Open the app on the phone. Make sure Bluetooth is turned on
-   (Settings → Bluetooth) and the app's "Remote enabled" toggle
-   (in the app's Settings tab) is ON.
-2. In the app's Settings tab, tap **"Pair New Device"**. This makes the
-   phone briefly **discoverable** so a PC can find it during a scan.
+   (Settings → Bluetooth). If the app's status chip says "Remote off",
+   tap it to turn the remote back on.
+2. Tap the status chip at the top right (or Settings → Devices) to open
+   the **Devices** screen, then tap **"Make phone discoverable"** under
+   "Pair a new PC". This makes the phone briefly **discoverable** so a PC
+   can find it during a scan.
 3. On the target **Windows PC**: **Settings → Bluetooth & devices → Add
    device → Bluetooth**.
 4. Windows scans for nearby devices. The phone should appear in the list
@@ -428,8 +430,8 @@ untouched**, since bonding lives in the phone's Bluetooth stack, not in
 the app's own data. Re-pairing from scratch is usually not needed after a
 plain reinstall of the *same* package — only reconfiguring the app's own
 in-app settings again. If reconnection still doesn't happen automatically,
-try manually reconnecting to the paired device from the app's saved-devices
-list once — after that, auto-reconnect on future launches should resume
+try manually reconnecting to the paired device from the app's Devices
+screen once — after that, auto-reconnect on future launches should resume
 working on its own.
 
 ---
