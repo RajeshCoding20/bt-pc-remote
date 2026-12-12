@@ -5,6 +5,38 @@ tracked in [TODO.md](TODO.md).
 
 ---
 
+## 2026-12-13: Round 6, step 6d: new settings
+
+- **Settings → "Behavior & look"** (was "Appearance") now has:
+  - **Vibrate on presses** (on by default). Off stops every vibration the
+    app makes; it's one switch at the app's root, so every button and key
+    follows it.
+  - **Keep screen on: Never / While connected** (Never by default; a short
+    link drop that's reconnecting still counts as connected). Present
+    still keeps the screen on while it's open either way; the two don't
+    turn each other off.
+  - **Theme: System / Light / Dark** (System by default). Material You
+    colors stay. The status-bar icons follow the app's theme, so they stay
+    readable on a forced Light or Dark.
+  - Navigation style (Tabs / Menu), as before.
+- **No more white flash at launch in dark mode.** The launch window was
+  always light (true before 6d too), so dark-mode users saw a white
+  flash of about a quarter second. There's now a dark version of it, and
+  on Android 12+ the app tells Android its theme choice, so a forced Light
+  or Dark gets the right launch window too. The app also waits for the
+  saved settings (a split second) before drawing, so it never draws the
+  wrong theme first.
+- **Tested on the phone:** the defaults show as above. Light, Dark and
+  System each look right and survive a restart. Recorded cold launches
+  (frame by frame): Dark, and System on a dark phone, stay dark with no
+  white frame; Light, and System on a light phone, come up light.
+  Vibration: Android's log showed one haptic request per tap with it on,
+  none with it off (Touchpad's Esc and a Shortcuts tile), still off after
+  a restart. Keep screen on, checked with Android's screen-hold report:
+  While connected holds on Touchpad and Settings and after a restart,
+  releases on Disconnect, holds again on reconnect; Never holds only on
+  Present. Phone left on the defaults. 57 unit tests pass.
+
 ## 2026-12-13: Round 6, step 6c: Shortcuts
 
 - **New starter shortcuts:** Task View (Win+Tab), Alt+Tab, Close window

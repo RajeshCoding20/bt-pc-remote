@@ -31,8 +31,8 @@ report results before committing.
 8. **Release prep.**
 
 Rounds 3–6 are the remaining review items. Rounds 1, 2, 7 and 8 were set
-explicitly; 3–6 keep the review's suggested order. Rounds 1–5 are done
-(see CHANGELOG.md); Round 6 is in progress. Round 5 ran as steps 5a Keyboard,
+explicitly; 3–6 keep the review's suggested order. Rounds 1–6 are done
+(see CHANGELOG.md). Round 5 ran as steps 5a Keyboard,
 5b Send Text, 5c Media, 5d Present, 5e System, one commit each, with all
 optional items in (agreed 2026-12-08). The old "UI fixes a/c/d" have no record
 beyond round C (done); treat them as covered by Round 5.
@@ -187,7 +187,7 @@ were not built.
 
 ## Round 6: Fewer tabs, less duplication
 
-Plan approved 2026-12-13, one commit per step: 6a tabs, 6b one home for
+Done 2026-12-13 (steps 6a-6d). Plan approved 2026-12-13, one commit per step: 6a tabs, 6b one home for
 editing keys, 6c Shortcuts, 6d new settings. Decisions: tab row stays at
 the top; the "Menu" navigation style stays; Touchpad's quick keys keep
 Copy and Paste; the new starter shortcuts replace an install's list only
@@ -213,13 +213,10 @@ if it's still exactly the old default list; all three new settings now.
     does). Small; fold into Round 7.
   - Later: multi-step macros, drag to reorder, export/import, and Mac
     presets (Cmd instead of Win).
-- **Other settings to add** (step 6d):
-  - Keep screen on (Never / While connected).
-  - Haptic feedback on key and button presses.
-  - ~~Natural vs reversed scrolling.~~ Done in Round 4.
-  - Theme override: System / Light / Dark. (The app already follows the
-    phone's light/dark setting and uses Material You colors; it isn't
-    dark-only as this list used to say.)
+- ~~**Other settings to add** (step 6d): keep screen on (Never / While
+  connected), haptic feedback on presses, theme override (System / Light /
+  Dark).~~ Done in step 6d. (Natural vs reversed scrolling was done in
+  Round 4.)
 
 ## Round 7: Accessibility
 

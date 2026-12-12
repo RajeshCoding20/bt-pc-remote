@@ -82,7 +82,13 @@ data class AppSettings(
      * The PC can't report it, so the user picks it; Send Text, the Keyboard
      * tab and letter shortcuts all depend on it. US by default.
      */
-    val keyboardLayoutId: String = "US"
+    val keyboardLayoutId: String = "US",
+    /** Vibrate on button and key presses. On by default. */
+    val hapticsEnabled: Boolean = true,
+    /** Keep the phone's screen on while connected to a PC. Off (NEVER) by default. */
+    val keepScreenOn: KeepScreenOn = KeepScreenOn.NEVER,
+    /** Light/dark theme; SYSTEM follows the phone. */
+    val themeMode: ThemeMode = ThemeMode.SYSTEM
 )
 
 class SettingsRepository(private val context: Context) {
@@ -115,6 +121,9 @@ class SettingsRepository(private val context: Context) {
         val BATTERY_HINT_DISMISSED = booleanPreferencesKey("battery_hint_dismissed")
         val KEYBOARD_LAYOUT = stringPreferencesKey("keyboard_layout")
         val REVERSE_SCROLL = booleanPreferencesKey("reverse_scroll")
+        val HAPTICS_ENABLED = booleanPreferencesKey("haptics_enabled")
+        val KEEP_SCREEN_ON = stringPreferencesKey("keep_screen_on")
+        val THEME_MODE = stringPreferencesKey("theme_mode")
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { prefs ->
@@ -153,8 +162,27 @@ class SettingsRepository(private val context: Context) {
             onboardingDone = prefs[Keys.ONBOARDING_DONE] ?: (prefs[Keys.SHORTCUTS_SEEDED] == true),
             notificationHintDismissed = prefs[Keys.NOTIFICATION_HINT_DISMISSED] ?: false,
             batteryHintDismissed = prefs[Keys.BATTERY_HINT_DISMISSED] ?: false,
-            keyboardLayoutId = prefs[Keys.KEYBOARD_LAYOUT] ?: "US"
+            keyboardLayoutId = prefs[Keys.KEYBOARD_LAYOUT] ?: "US",
+            hapticsEnabled = prefs[Keys.HAPTICS_ENABLED] ?: true,
+            keepScreenOn = prefs[Keys.KEEP_SCREEN_ON]?.let { raw ->
+                KeepScreenOn.entries.firstOrNull { it.name == raw }
+            } ?: KeepScreenOn.NEVER,
+            themeMode = prefs[Keys.THEME_MODE]?.let { raw ->
+                ThemeMode.entries.firstOrNull { it.name == raw }
+            } ?: ThemeMode.SYSTEM
         )
+    }
+
+    suspend fun setHapticsEnabled(value: Boolean) {
+        context.dataStore.edit { it[Keys.HAPTICS_ENABLED] = value }
+    }
+
+    suspend fun setKeepScreenOn(value: KeepScreenOn) {
+        context.dataStore.edit { it[Keys.KEEP_SCREEN_ON] = value.name }
+    }
+
+    suspend fun setThemeMode(value: ThemeMode) {
+        context.dataStore.edit { it[Keys.THEME_MODE] = value.name }
     }
 
     suspend fun setMouseSpeed(value: Float) {

@@ -49,7 +49,11 @@ Also read: `CLAUDE.md` (project rules), `TODO.md` (agreed plan),
   pushed (`83cf1f3`). 6b (Touchpad quick keys: Esc, Tab, ⌫, Ctrl+C,
   Ctrl+V) is pushed (`d3906f9`). 6c (Shortcuts: new starter list swapped
   in only for untouched old lists, grid of tiles, long-press to edit,
-  floating Add, F1–F12 in the key picker) is pushed. Next: 6d (haptics, keep screen on, theme).
+  floating Add, F1–F12 in the key picker) is pushed (`9c2744e`). 6d
+  (Settings → Behavior & look: vibrate on presses, keep screen on
+  Never/While connected, theme System/Light/Dark; dark launch window, no
+  white flash) is pushed.
+  That finishes Round 6; Round 7 (accessibility) is next.
   The test phone's settings before 6c's swap are backed up at
   C:\Users\mahes\AppData\Local\Temp\claude\s\267736513333\scratchpad\backup_app_settings.preferences_pb
   (scratchpad; may be cleared).

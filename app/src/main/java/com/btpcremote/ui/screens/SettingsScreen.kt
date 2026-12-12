@@ -19,7 +19,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.btpcremote.ui.KeyboardLayoutListItem
 import com.btpcremote.data.AppSettings
+import com.btpcremote.data.KeepScreenOn
 import com.btpcremote.data.NavigationStyle
+import com.btpcremote.data.ThemeMode
 import com.btpcremote.ui.components.ChoiceListItem
 import com.btpcremote.ui.components.SettingsSectionHeader
 import com.btpcremote.ui.components.SliderListItem
@@ -28,7 +30,8 @@ import com.btpcremote.ui.components.SwitchListItem
 
 /**
  * Settings, laid out as Material 3 list rows (see ui/components/SettingRows.kt)
- * in three sections: Connection (a link to the Devices screen), Touchpad & mouse, Appearance.
+ * in three sections: Connection (a link to the Devices screen), Mouse & Jiggler,
+ * Behavior & look (vibration, keep screen on, theme, navigation style).
  * Send Text's options moved to an Options sheet on that tab (SendTextOptionsSheet).
  */
 @Composable
@@ -40,7 +43,10 @@ fun SettingsScreen(
     onScrollSpeedChange: (Float) -> Unit,
     onReverseScrollChange: (Boolean) -> Unit,
     onNavigationStyleChange: (NavigationStyle) -> Unit,
-    onJigglerIntervalSecondsChange: (Int) -> Unit
+    onJigglerIntervalSecondsChange: (Int) -> Unit,
+    onHapticsChange: (Boolean) -> Unit,
+    onKeepScreenOnChange: (KeepScreenOn) -> Unit,
+    onThemeModeChange: (ThemeMode) -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -101,8 +107,34 @@ fun SettingsScreen(
 
         HorizontalDivider(modifier = Modifier.padding(top = 8.dp))
 
-        // ---- Appearance ----
-        SettingsSectionHeader("Appearance")
+        // ---- Behavior & look ----
+        SettingsSectionHeader("Behavior & look")
+        SwitchListItem(
+            title = "Vibrate on presses",
+            description = "A short buzz when you press a button or key",
+            checked = settings.hapticsEnabled,
+            onCheckedChange = onHapticsChange
+        )
+        ChoiceListItem(
+            title = "Keep screen on",
+            description = "Present keeps the screen on while it's open either way",
+            options = listOf(
+                KeepScreenOn.NEVER to "Never",
+                KeepScreenOn.WHILE_CONNECTED to "While connected"
+            ),
+            selected = settings.keepScreenOn,
+            onSelect = onKeepScreenOnChange
+        )
+        ChoiceListItem(
+            title = "Theme",
+            options = listOf(
+                ThemeMode.SYSTEM to "System",
+                ThemeMode.LIGHT to "Light",
+                ThemeMode.DARK to "Dark"
+            ),
+            selected = settings.themeMode,
+            onSelect = onThemeModeChange
+        )
         ChoiceListItem(
             title = "Navigation style",
             options = listOf(

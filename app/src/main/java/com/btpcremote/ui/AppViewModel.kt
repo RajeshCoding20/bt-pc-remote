@@ -20,7 +20,9 @@ import com.btpcremote.BtPermissions
 import com.btpcremote.data.AppSettings
 import com.btpcremote.data.CustomShortcut
 import com.btpcremote.data.EraseMode
+import com.btpcremote.data.KeepScreenOn
 import com.btpcremote.data.NavigationStyle
+import com.btpcremote.data.ThemeMode
 import com.btpcremote.data.SettingsRepository
 import com.btpcremote.hid.ConnectionState
 import com.btpcremote.hid.HidBridge
@@ -261,6 +263,18 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun setKeyboardLayout(id: String) {
         PcKeyboard.setLayout(id) // right away, before the setting round-trips through DataStore
         viewModelScope.launch { settingsRepository.setKeyboardLayout(id) }
+    }
+
+    fun setHapticsEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setHapticsEnabled(enabled) }
+    }
+
+    fun setKeepScreenOn(value: KeepScreenOn) {
+        viewModelScope.launch { settingsRepository.setKeepScreenOn(value) }
+    }
+
+    fun setThemeMode(mode: ThemeMode) {
+        viewModelScope.launch { settingsRepository.setThemeMode(mode) }
     }
 
     fun setNavigationStyle(style: NavigationStyle) {

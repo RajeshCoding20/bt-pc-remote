@@ -597,7 +597,10 @@ fun AppScreen(viewModel: AppViewModel = viewModel()) {
                         onScrollSpeedChange = viewModel::setScrollSpeed,
                         onReverseScrollChange = viewModel::setReverseScroll,
                         onNavigationStyleChange = viewModel::setNavigationStyle,
-                        onJigglerIntervalSecondsChange = viewModel::setJigglerIntervalSeconds
+                        onJigglerIntervalSecondsChange = viewModel::setJigglerIntervalSeconds,
+                        onHapticsChange = viewModel::setHapticsEnabled,
+                        onKeepScreenOnChange = viewModel::setKeepScreenOn,
+                        onThemeModeChange = viewModel::setThemeMode
                     )
                 }
             }

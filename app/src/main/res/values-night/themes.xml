@@ -1,0 +1,5 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- Dark launch window when the app is dark (phone dark mode, or the
+         app's own Theme setting on Android 12+), so it doesn't flash white. -->
+    <style name="Theme.BtPcRemote" parent="android:Theme.Material.NoActionBar" />
+</resources>
