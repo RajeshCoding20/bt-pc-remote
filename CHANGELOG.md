@@ -5,6 +5,42 @@ tracked in [TODO.md](TODO.md).
 
 ---
 
+## 2026-12-13: Round 6, step 6a: fewer tabs
+
+- **8 tabs are now 5:** Touchpad, Keyboard, Send Text, Shortcuts and
+  **Controls**. All five fit across the screen, so the tab row no longer
+  needs swiping. (A scrolling row can't fit five on a phone: it gives
+  every tab at least 90 dp. The row now shares the width, with smaller
+  labels. At large font sizes, 1.3x and up, the labels can't fit, so it
+  scrolls as before.)
+- **Controls** holds Media, Present and System, picked with a Media |
+  Present | System switch at the top. It reopens on the section you used
+  last (until the app is closed; a fresh start opens Media). Each section
+  works as its tab did: the phone's volume buttons change the PC's volume
+  on Media and turn slides on Present, and do nothing to the PC on System;
+  the screen stays on only while Present shows; the Present clock keeps
+  counting on other sections and tabs.
+- **Settings is a gear icon** in the top bar. It opens full screen with a
+  back arrow, like Devices.
+- The "Menu" navigation style lists the same five, with Settings behind
+  the gear there too.
+- Media's switch now reads "...while Media is open" instead of "on this
+  tab".
+- **Code review fix:** each section keeps its own state while another one
+  shows. Before the fix, Present's "Laser pointer while moving" switch
+  turned itself off after a visit to Media or System. Checked: laser on →
+  Media → Present, still on.
+- **Tested on the phone and PC:** all five tab labels visible at 1x;
+  gear → Settings → Devices → back → back; volume buttons on each section
+  checked with the PC key logger (Media: VolumeUp/VolumeDown, Present:
+  Page Down/Page Up, System: nothing reached the PC); the screen-on hold
+  (`mHoldScreenWindow`) present on Present, null on System; the clock
+  showed 0:22 after about 19 s on other sections and tabs, then reset;
+  Controls reopened on Media after a visit to Touchpad; Menu style showed
+  the five items, then set back to Tabs. At 2x font the switch's icons ran
+  into the labels; fixed by showing labels only from 1.3x, and checked
+  again. 49 unit tests pass.
+
 ## 2026-12-12: Round 5, step 5e: System tab (Round 5 complete)
 
 - **Three groups under "Windows only":** Open, Session and Power.

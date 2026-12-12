@@ -44,8 +44,12 @@ Also read: `CLAUDE.md` (project rules), `TODO.md` (agreed plan),
     Screenshot, Task Manager), Session (Lock, Switch user, Sign out) and
     Power (Sleep, Hibernate, Restart, Shut down); all Session/Power
     buttons one outlined style; one per row from 1.5x font.
-- **Next: Round 6 (fewer tabs)** per TODO.md. Plan it first and wait for
-  approval.
+- **Round 6 (fewer tabs)** plan approved 2026-12-13 (decisions in
+  TODO.md Round 6). 6a (5 tabs, Controls tab, Settings behind a gear) is
+  built and tested; commit/push when the user says "push". Next: 6b
+  (Touchpad quick keys keep only Copy/Paste of the editing keys), 6c
+  (Shortcuts: new starter list, grid, long-press/pencil edit), 6d
+  (haptics, keep screen on, theme).
 - **Never actually shut down, restart, hibernate, sign out or switch user
   on the PC in tests.** The user deferred all of these (and the 5e review
   fixes: Hibernate's closing Escs, buttons disabled during a sequence) to
@@ -91,11 +95,12 @@ presses() { $A logcat -d -v time -s BluetoothHidManager | grep "sendKeyboardRepo
 
 ### Navigation gotchas
 
-- **Tabs:** only about 4 tab labels are visible at once. Swiping on the
-  page does NOT switch tabs (the touchpad eats the swipe). Reach a tab by
-  tapping visible labels step by step, e.g.
-  `tap_text Shortcuts; tap_text Media; tap_text System`.
-- **Settings:** it is the last tab, after Present.
+- **Tabs (since 6a):** Touchpad, Keyboard, Send Text, Shortcuts,
+  Controls, all visible at 1x font. At 1.3x font and up the row scrolls:
+  swipe the tab row itself first. Media / Present / System are sections
+  of Controls: `tap_text Controls; tap_text Present`.
+- **Settings:** the gear in the top bar (content-desc "Settings"); Back
+  returns. `tap_text Settings` finds the gear.
 - **Notification:** to expand it, run
   `cmd statusbar expand-notifications`, then tap the "Expand" content-desc
   (or the chevron at about 963,442). Action buttons only show when
@@ -106,8 +111,11 @@ presses() { $A logcat -d -v time -s BluetoothHidManager | grep "sendKeyboardRepo
 - **Volume buttons** are taken by the Media and Present tabs (switches on
   those tabs). Test them with `input keyevent 24/25`; `--longpress` gives
   only one repeat, so it can't show a real hold.
-- **Tab row at 1x font:** to reach Media/System/Present/Settings, swipe
-  the tab row itself (`input swipe 900 420 100 420 300`), then `tap_text`.
+- **Tab row at large font:** swipe the tab row itself
+  (`input swipe 900 470 100 470 300`), then `tap_text`.
+- **Screen-on check:** `dumpsys window | grep mHoldScreenWindow` shows
+  the app's window while Present is open, `null` otherwise (the flag name
+  itself isn't in the dump).
 - **adb can't do two touches at once** (e.g. hold the pad and tap a tab):
   an `input tap` during an `input swipe` just ends the swipe.
 
@@ -216,7 +224,13 @@ Always restore the phone settings after testing.
   (SwitchListItem, ChoiceListItem, SliderListItem, StepperListItem). Use
   them for any new settings rows.
 - **Navigation:** a tab row by default, or a dropdown menu in "Menu"
-  navigation style.
+  navigation style. Since 6a: 5 `AppDestination`s; the row is a fixed
+  `TabRow` below 1.3x font, a `ScrollableTabRow` above. Settings is
+  `SETTINGS_ROUTE` (full screen behind the gear), like Devices/Pair.
+  `ui/screens/ControlsScreen.kt` hosts Media/Present/System as sections
+  (segmented switch); the open section is `AppViewModel.controlsSection`.
+  Only the open section is composed, so volume-key capture and
+  keep-screen-on follow it.
 - **Round 5 additions:**
   - `hid/StickyModifiers.kt`: the Keyboard tab's OFF/ONCE/LOCKED
     modifiers. KeyboardScreen sends everything through one queue

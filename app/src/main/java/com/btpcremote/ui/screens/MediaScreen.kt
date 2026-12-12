@@ -208,7 +208,7 @@ fun MediaScreen(
         ) {
             Switch(checked = phoneVolumeKeys, onCheckedChange = null)
             Text(
-                "Phone volume buttons change the PC's volume on this tab",
+                "Phone volume buttons change the PC's volume while Media is open",
                 style = MaterialTheme.typography.bodyMedium
             )
         }

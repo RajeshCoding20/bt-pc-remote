@@ -38,6 +38,9 @@ scratch**, not a fork or reuse of that codebase.
   not part of this build.
 
 ### 3. Feature tabs
+Five tabs since Round 6: Touchpad, Keyboard, Send Text, Shortcuts and
+Controls (Media, System Control and Presentation are its three sections).
+Settings opens from a gear icon in the top bar.
 - **Touchpad**: cursor move, scroll strip, left/right click, quick-keys bar
 - **Keyboard**: full keyboard for typing directly; "Show mini touchpad"
   switch (also on Send Text) for moving/clicking without leaving the tab

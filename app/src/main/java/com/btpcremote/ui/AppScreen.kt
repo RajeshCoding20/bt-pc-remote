@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import com.btpcremote.hid.ConnectionState
 import com.btpcremote.hid.ErrorKind
 import com.btpcremote.ui.screens.DevicesScreen
@@ -32,10 +33,12 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -46,6 +49,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -70,6 +74,7 @@ import com.btpcremote.R
 import com.btpcremote.data.NavigationStyle
 import com.btpcremote.hid.isUsable
 import com.btpcremote.ui.navigation.AppDestination
+import com.btpcremote.ui.screens.ControlsScreen
 import com.btpcremote.ui.screens.KeyboardScreen
 import com.btpcremote.ui.screens.MediaScreen
 import com.btpcremote.ui.screens.PresentationScreen
@@ -110,12 +115,14 @@ fun AppScreen(viewModel: AppViewModel = viewModel()) {
     val fullScreenTitle = when (currentRoute) {
         DEVICES_ROUTE -> "Devices"
         PAIR_ROUTE -> "Pair a new PC"
+        SETTINGS_ROUTE -> stringResource(R.string.tab_settings)
         else -> null
     }
     val onDevices = currentRoute == DEVICES_ROUTE
     val onFullScreen = fullScreenTitle != null
-    // Tabs that send input to the PC - where "not connected" matters.
-    val onControlTab = !onFullScreen && currentRoute != AppDestination.Settings.route
+    // Tabs that send input to the PC - where "not connected" matters. Every
+    // tab does since Settings moved behind the gear (Round 6).
+    val onControlTab = !onFullScreen
 
     // ---- Connection: chip, "not connected" bar, empty state ----
     val context = LocalContext.current
@@ -208,8 +215,8 @@ fun AppScreen(viewModel: AppViewModel = viewModel()) {
     // "Show mini touchpad" only where you type and then need to move or
     // click without leaving the tab: Keyboard (here, in the bottom bar) and
     // Send Text (which renders its own copy inline, beside the speed
-    // toggle). Not on Touchpad (already one), and not on Shortcuts, Media,
-    // System, Present or Settings - one-tap buttons, nothing to point at.
+    // toggle). Not on Touchpad (already one), and not on Shortcuts, Controls
+    // or Settings - one-tap buttons, nothing to point at.
     val mouseToggleRelevant = currentRoute == AppDestination.Keyboard.route
     // The shared quick-key row (Esc/Tab/Enter/arrows/Ctrl combos) only earns
     // its place on tabs where you're actively typing/dragging and would
@@ -315,6 +322,16 @@ fun AppScreen(viewModel: AppViewModel = viewModel()) {
                             )
                         },
                         actions = {
+                            // Settings lives behind this gear, not in the
+                            // tabs (Round 6). Full screens have a back arrow
+                            // instead.
+                            if (!onFullScreen) {
+                                IconButton(onClick = {
+                                    navController.navigate(SETTINGS_ROUTE) { launchSingleTop = true }
+                                }) {
+                                    Icon(Icons.Filled.Settings, contentDescription = "Settings")
+                                }
+                            }
                             // On Devices itself, "open Devices" would do nothing.
                             val chipFix = if (onDevices && fix == ConnectionFix.OpenDevices) null else fix
                             ConnectionStatusChip(
@@ -349,28 +366,54 @@ fun AppScreen(viewModel: AppViewModel = viewModel()) {
                         )
                     }
                     if (!useHamburgerNav && !hideTabsForIme && !onFullScreen) {
-                        ScrollableTabRow(selectedTabIndex = selectedTabIndex) {
-                            tabs.forEachIndexed { index, destination ->
-                                Tab(
-                                    selected = index == selectedTabIndex,
-                                    onClick = {
-                                        navController.navigate(destination.route) {
-                                            launchSingleTop = true
-                                        }
-                                    },
-                                    text = {
-                                        // maxLines/ellipsis so a longer label
-                                        // (e.g. "Send Text") can never wrap to
-                                        // a second line and collide with the
-                                        // tab next to it.
+                        val onTabClick = { destination: AppDestination ->
+                            navController.navigate(destination.route) { launchSingleTop = true }
+                        }
+                        // Five tabs (Round 6) share the width in a fixed row,
+                        // so all are visible with no swiping. A
+                        // ScrollableTabRow can't: it gives each tab at least
+                        // 90dp plus a 52dp edge gap, more than a phone's
+                        // ~385dp. Compact labels (labelMedium, little
+                        // padding) fit "Send Text" / "Shortcuts" in ~77dp. At
+                        // large font sizes they can't fit, so it scrolls.
+                        if (LocalDensity.current.fontScale < LARGE_FONT_SCALE) {
+                            TabRow(selectedTabIndex = selectedTabIndex) {
+                                tabs.forEachIndexed { index, destination ->
+                                    Tab(
+                                        selected = index == selectedTabIndex,
+                                        onClick = { onTabClick(destination) },
+                                        modifier = Modifier.height(72.dp)
+                                    ) {
+                                        Icon(destination.icon, contentDescription = null)
                                         Text(
                                             stringResource(destination.labelRes),
+                                            style = MaterialTheme.typography.labelMedium,
                                             maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.padding(top = 4.dp, start = 2.dp, end = 2.dp)
                                         )
-                                    },
-                                    icon = { Icon(destination.icon, contentDescription = null) }
-                                )
+                                    }
+                                }
+                            }
+                        } else {
+                            ScrollableTabRow(selectedTabIndex = selectedTabIndex) {
+                                tabs.forEachIndexed { index, destination ->
+                                    Tab(
+                                        selected = index == selectedTabIndex,
+                                        onClick = { onTabClick(destination) },
+                                        text = {
+                                            // maxLines/ellipsis so a longer label
+                                            // can never wrap to a second line and
+                                            // collide with the tab next to it.
+                                            Text(
+                                                stringResource(destination.labelRes),
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        },
+                                        icon = { Icon(destination.icon, contentDescription = null) }
+                                    )
+                                }
                             }
                         }
                     }
@@ -481,29 +524,35 @@ fun AppScreen(viewModel: AppViewModel = viewModel()) {
                         onShortcutsChanged = viewModel::setCustomShortcuts
                     )
                 }
-                composable(AppDestination.Media.route) {
-                    MediaScreen(
-                        phoneVolumeKeys = settings.phoneVolumeKeysOnMedia,
-                        onPhoneVolumeKeysChange = viewModel::setPhoneVolumeKeysOnMedia
-                    )
-                }
-                composable(AppDestination.System.route) {
-                    SystemControlScreen(
-                        jigglerEnabled = jigglerEnabled,
-                        onJigglerEnabledChange = viewModel::setJigglerEnabled,
-                        onShutdown = viewModel::sendShutdown,
-                        onRestart = viewModel::sendRestart,
-                        onSignOut = viewModel::sendSignOut,
-                        onHibernate = viewModel::sendHibernate,
-                        onSwitchUser = viewModel::sendSwitchUser,
-                        busy = viewModel.systemSequenceRunning
-                    )
-                }
-                composable(AppDestination.Presentation.route) {
-                    PresentationScreen(
-                        mouseSpeed = settings.mouseSpeed,
-                        phoneVolumeKeys = settings.phoneVolumeKeysOnPresent,
-                        onPhoneVolumeKeysChange = viewModel::setPhoneVolumeKeysOnPresent
+                composable(AppDestination.Controls.route) {
+                    ControlsScreen(
+                        section = viewModel.controlsSection,
+                        onSectionChange = { viewModel.controlsSection = it },
+                        media = {
+                            MediaScreen(
+                                phoneVolumeKeys = settings.phoneVolumeKeysOnMedia,
+                                onPhoneVolumeKeysChange = viewModel::setPhoneVolumeKeysOnMedia
+                            )
+                        },
+                        present = {
+                            PresentationScreen(
+                                mouseSpeed = settings.mouseSpeed,
+                                phoneVolumeKeys = settings.phoneVolumeKeysOnPresent,
+                                onPhoneVolumeKeysChange = viewModel::setPhoneVolumeKeysOnPresent
+                            )
+                        },
+                        system = {
+                            SystemControlScreen(
+                                jigglerEnabled = jigglerEnabled,
+                                onJigglerEnabledChange = viewModel::setJigglerEnabled,
+                                onShutdown = viewModel::sendShutdown,
+                                onRestart = viewModel::sendRestart,
+                                onSignOut = viewModel::sendSignOut,
+                                onHibernate = viewModel::sendHibernate,
+                                onSwitchUser = viewModel::sendSwitchUser,
+                                busy = viewModel.systemSequenceRunning
+                            )
+                        }
                     )
                 }
                 composable(DEVICES_ROUTE) {
@@ -539,7 +588,7 @@ fun AppScreen(viewModel: AppViewModel = viewModel()) {
                         }
                     )
                 }
-                composable(AppDestination.Settings.route) {
+                composable(SETTINGS_ROUTE) {
                     SettingsScreen(
                         settings = settings,
                         onOpenDevices = ::openDevices,
@@ -574,5 +623,11 @@ const val DEVICES_ROUTE = "devices"
 
 /** The pairing wizard, opened from Devices. */
 const val PAIR_ROUTE = "pair"
+
+/** From this font scale the tab row scrolls instead of sharing the width (see the tab row). */
+private const val LARGE_FONT_SCALE = 1.3f
+
+/** Settings: a full screen behind the top bar's gear since Round 6, not a tab. */
+const val SETTINGS_ROUTE = "settings"
 
 private const val STATE_SETTLE_MS = 800L

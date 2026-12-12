@@ -31,6 +31,7 @@ import com.btpcremote.hid.KeyStroke
 import com.btpcremote.hid.PcKeyboard
 import com.btpcremote.hid.TextConversionResult
 import com.btpcremote.service.BtRemoteHidService
+import com.btpcremote.ui.screens.ControlsSection
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -482,6 +483,15 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
      */
     var systemSequenceRunning by mutableStateOf(false)
         private set
+
+    /**
+     * The Controls tab's open section. Held here, not in the screen, so the
+     * tab reopens on the last section used after visiting another tab (for
+     * the app's lifetime; a fresh start opens Media).
+     */
+    var controlsSection by mutableStateOf(ControlsSection.MEDIA)
+
+
 
     private fun runSystemSequence(block: suspend () -> Unit) {
         if (systemSequenceRunning) return

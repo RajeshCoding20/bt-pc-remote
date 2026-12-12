@@ -32,7 +32,7 @@ report results before committing.
 
 Rounds 3–6 are the remaining review items. Rounds 1, 2, 7 and 8 were set
 explicitly; 3–6 keep the review's suggested order. Rounds 1–5 are done
-(see CHANGELOG.md); Round 6 is next. Round 5 ran as steps 5a Keyboard,
+(see CHANGELOG.md); Round 6 is in progress. Round 5 ran as steps 5a Keyboard,
 5b Send Text, 5c Media, 5d Present, 5e System, one commit each, with all
 optional items in (agreed 2026-12-08). The old "UI fixes a/c/d" have no record
 beyond round C (done); treat them as covered by Round 5.
@@ -187,26 +187,35 @@ were not built.
 
 ## Round 6: Fewer tabs, less duplication
 
-- The 8 tabs overflow; only about 3.5 labels are visible at first. Merge
-  Media, Present and System into one **Controls** tab, or use a bottom
-  navigation bar with 4–5 items.
-- Settings becomes a gear icon in the top bar.
-- Cut/Copy/Paste and Undo/Redo currently appear on Keyboard, Send Text,
-  Shortcuts and the quick-keys row. Pick one home for each.
-- **Shortcuts:**
-  - Replace the duplicate defaults (Copy, Paste, Cut, Undo, Select All)
-    with Task View (Win+Tab), Alt+F4, Ctrl+T, Ctrl+Shift+T, Win+Shift+S,
-    Win+. and virtual desktop left/right.
+Plan approved 2026-12-13, one commit per step: 6a tabs, 6b one home for
+editing keys, 6c Shortcuts, 6d new settings. Decisions: tab row stays at
+the top; the "Menu" navigation style stays; Touchpad's quick keys keep
+Copy and Paste; the new starter shortcuts replace an install's list only
+if it's still exactly the old default list; all three new settings now.
+
+- ~~The 8 tabs overflow; only about 3.5 labels are visible at first. Merge
+  Media, Present and System into one **Controls** tab.~~ Done in step 6a.
+- ~~Settings becomes a gear icon in the top bar.~~ Done in step 6a.
+- Cut/Copy/Paste and Undo/Redo currently appear on Keyboard, Shortcuts
+  and the quick-keys row (Send Text's row went in 5b). Pick one home for
+  each: Keyboard; Touchpad's row keeps only Copy and Paste (step 6b).
+- **Shortcuts** (step 6c):
+  - Replace the duplicate defaults (Copy, Paste, Cut, Undo, Select All,
+    plus Lock screen and Show desktop, now on Controls → System) with
+    Task View (Win+Tab), Alt+Tab, Alt+F4, Ctrl+T, Ctrl+Shift+T, Win+. and
+    virtual desktop left/right. (Win+Shift+S is left out: it's System's
+    Screenshot button.)
   - Show shortcuts as a 2–3 column grid.
   - Edit via long-press or a pencil icon, with an always-visible "+" button.
   - Later: multi-step macros, drag to reorder, export/import, and Mac
     presets (Cmd instead of Win).
-- **Other settings to add:**
-  - Keep screen on.
+- **Other settings to add** (step 6d):
+  - Keep screen on (Never / While connected).
   - Haptic feedback on key and button presses.
   - ~~Natural vs reversed scrolling.~~ Done in Round 4.
-  - Theme override (light theme, or Material You dynamic colors; the app
-    is dark-only today).
+  - Theme override: System / Light / Dark. (The app already follows the
+    phone's light/dark setting and uses Material You colors; it isn't
+    dark-only as this list used to say.)
 
 ## Round 7: Accessibility
 
