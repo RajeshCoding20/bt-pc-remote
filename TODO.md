@@ -220,6 +220,25 @@ if it's still exactly the old default list; all three new settings now.
 
 ## Round 7: Accessibility
 
+Plan approved 2026-12-13, one commit per step: 7a screen-reader labels,
+7b TalkBack and the touchpad, 7c contrast, 7d largest font size.
+Decisions: build the "Move pointer" mode (arrow buttons that step the
+cursor, repeat while held), on automatically when TalkBack is on plus a
+Settings switch; no Accessibility Scanner install, contrast is measured
+from screenshots (light/dark, dynamic colours on/off).
+
+- ~~**7a scope:** ⌫ reads "Backspace"; scroll strip is one node with Scroll
+  up/down actions; mini touchpad strip gets a label and a Click action;
+  shortcut tiles announce "Send <keys>"; the whole "Edit mode" row flips
+  the switch; connection chip and Send Text progress announce changes
+  (live region); section titles are headings; review all
+  `contentDescription = null` icons.~~ Done in step 7a (TalkBack speech
+  itself not yet heard; see CHANGELOG).
+- **7b scope:** the pad gets a label and Left/Right/Double click actions;
+  Move pointer mode as above.
+- **7c scope:** grey Undo/Redo, light-blue-on-light-blue buttons, the dark
+  theme's error colour on Android 9–11 (#B00020 on dark, about 2.6:1).
+
 - **Screen-reader labels.** There are 8 places with
   `contentDescription = null` (AppScreen, Shortcuts, System, Settings,
   Send Text, Media). Audit every icon-only control: the editing row, ⌫,

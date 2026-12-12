@@ -5,6 +5,32 @@ tracked in [TODO.md](TODO.md).
 
 ---
 
+## 2026-12-13: Round 7, step 7a: screen-reader labels
+
+- **⌫ quick key** reads "Backspace" to TalkBack.
+- **Scroll strip** is one TalkBack item with "Scroll up on the PC" and
+  "Scroll down on the PC" in TalkBack's Actions menu (3 wheel notches
+  each). Its two arrow labels, which did nothing, are gone.
+- **Mini touchpad strip** has a label; double-tap with TalkBack on sends a
+  left click.
+- **Shortcut tiles** announce "send <keys> to the PC" (or "change <name>"
+  in Edit mode).
+- **"Edit mode"**: tapping the words flips the switch too (the whole row
+  is one switch).
+- **Announced changes:** the status chip, and Send Text's countdown (read
+  once, not every second), "Paused", "Sent ..." and send errors.
+- **Headings:** the top bar title, the Shortcuts title, Settings/Devices/
+  Send Text options section titles and System's group names.
+- The 23 `contentDescription = null` icons were reviewed: all sit next to
+  their own text, so they stay. The pairing wizard's "← pick this" reads
+  "pick this one".
+- **Tested on the phone** (uiautomator, TalkBack off): "Backspace" label,
+  the scroll strip as one node, the mini touchpad's label and click, the
+  Edit mode words flip it on and off. Build clean, unit tests pass.
+  **Not verified:** what TalkBack speaks (actions, headings,
+  announcements). adb taps act as real presses with TalkBack on and its
+  speech can't be read from the log; see HANDOFF.md.
+
 ## 2026-12-13: Round 6, step 6d: new settings
 
 - **Settings → "Behavior & look"** (was "Appearance") now has:

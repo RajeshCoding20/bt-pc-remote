@@ -46,6 +46,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.btpcremote.hid.HidBridge
@@ -118,7 +121,7 @@ fun QuickKeysBar(
         ) {
             QuickKeyChip("Esc") { sendKey(HidKeyCodes.KEY_ESCAPE) }
             QuickKeyChip("Tab") { sendKey(HidKeyCodes.KEY_TAB) }
-            QuickKeyChip("⌫") { sendKey(HidKeyCodes.KEY_BACKSPACE) }
+            QuickKeyChip("⌫", description = "Backspace") { sendKey(HidKeyCodes.KEY_BACKSPACE) }
             if (showDpad) {
                 // Keyboard: the home of the editing keys (Round 6). Ctrl+C
                 // lives in the Cut/Copy/Paste row next to the D-pad, so this
@@ -183,11 +186,18 @@ private fun ((Byte, Byte) -> Unit).ctrl(letter: Char) =
     this(HidKeyCodes.MOD_LEFT_CTRL, HidKeyCodes.letter(letter - 'a'))
 
 @Composable
-private fun QuickKeyChip(label: String, onClick: () -> Unit) {
+private fun QuickKeyChip(label: String, description: String? = null, onClick: () -> Unit) {
     val haptic = LocalHapticFeedback.current
     AssistChip(
         onClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onClick() },
-        label = { Text(label, style = MaterialTheme.typography.bodyLarge) },
+        label = {
+            // [description] replaces a symbol label for TalkBack ("⌫" -> "Backspace").
+            Text(
+                label,
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = if (description != null) Modifier.clearAndSetSemantics { contentDescription = description } else Modifier
+            )
+        },
         modifier = Modifier.height(40.dp) // a bit taller than AssistChip's default ~32dp - easier to hit while typing
     )
 }
@@ -411,13 +421,21 @@ fun MiniTouchpadStrip(mouseSpeed: Float, modifier: Modifier = Modifier) {
                 }
             }
             .pointerInput(Unit) {
-                detectTapGestures(onTap = {
-                    HidBridge.sendMouseReport(MouseButtons.LEFT, 0, 0, 0)
-                    HidBridge.sendMouseReport(0, 0, 0, 0)
-                })
+                detectTapGestures(onTap = { leftClick() })
+            }
+            // TalkBack can't drag here (it takes the gestures), but it can
+            // click: double-tap with TalkBack on sends a left click.
+            .clearAndSetSemantics {
+                contentDescription = "Mini touchpad, moves the PC's pointer"
+                onClick(label = "left-click on the PC") { leftClick(); true }
             },
         contentAlignment = Alignment.Center
     ) {
         Text("Drag to move • Tap to click", style = MaterialTheme.typography.labelMedium)
     }
+}
+
+private fun leftClick() {
+    HidBridge.sendMouseReport(MouseButtons.LEFT, 0, 0, 0)
+    HidBridge.sendMouseReport(0, 0, 0, 0)
 }

@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -45,6 +46,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -153,10 +157,18 @@ fun ShortcutsScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Shortcuts", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Shortcuts", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f).semantics { heading() })
+                // The whole row flips the switch, the words too (Round 7).
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier
+                        .clip(MaterialTheme.shapes.small)
+                        .toggleable(value = editMode, role = Role.Switch, onValueChange = { editMode = it })
+                        .padding(start = 8.dp)
+                ) {
                     Text("Edit mode", style = MaterialTheme.typography.bodyMedium)
-                    Switch(checked = editMode, onCheckedChange = { editMode = it })
+                    Switch(checked = editMode, onCheckedChange = null)
                 }
             }
             Text(
@@ -269,6 +281,7 @@ private fun ShortcutTile(
             .clip(MaterialTheme.shapes.medium)
             .combinedClickable(
                 onClick = if (editMode) onEdit else onFire,
+                onClickLabel = if (editMode) "change ${shortcut.label}" else "send ${comboLabel(shortcut)} to the PC",
                 onLongClick = onEdit,
                 onLongClickLabel = "Change ${shortcut.label}"
             ),

@@ -53,7 +53,10 @@ Also read: `CLAUDE.md` (project rules), `TODO.md` (agreed plan),
   (Settings → Behavior & look: vibrate on presses, keep screen on
   Never/While connected, theme System/Light/Dark; dark launch window, no
   white flash) is pushed.
-  That finishes Round 6; Round 7 (accessibility) is next.
+  That finishes Round 6.
+- **Round 7 (accessibility)** plan approved 2026-12-13 (decisions in
+  TODO.md Round 7): 7a labels, 7b TalkBack and touchpad (Move pointer
+  mode), 7c contrast, 7d largest font. 7a is pushed; 7b is next.
   The test phone's settings before 6c's swap are backed up at
   C:\Users\mahes\AppData\Local\Temp\claude\s\267736513333\scratchpad\backup_app_settings.preferences_pb
   (scratchpad; may be cleared).
@@ -123,6 +126,17 @@ presses() { $A logcat -d -v time -s BluetoothHidManager | grep "sendKeyboardRepo
 - **Screen-on check:** `dumpsys window | grep mHoldScreenWindow` shows
   the app's window while Present is open, `null` otherwise (the flag name
   itself isn't in the dump).
+- **TalkBack can't be tested by adb taps** (found in 7a). With TalkBack
+  on, `input tap` acts as a real press, not "read this item", so a tap
+  on a key sends it to the PC. The speech log (SamsungTTS) scrambles
+  short phrases. So check labels with uiautomator dumps with TalkBack
+  off, and ask the user to listen for actions, headings and
+  announcements. Google TalkBack is
+  `com.google.android.marvin.talkback/com.google.android.marvin.talkback.TalkBackService`;
+  turning it on via `settings put secure enabled_accessibility_services`
+  opens its tutorial. Afterwards restore with
+  `settings delete secure enabled_accessibility_services` and
+  `accessibility_enabled 0` (both were unset/0 on the test phone).
 - **adb can't do two touches at once** (e.g. hold the pad and tap a tab):
   an `input tap` during an `input swipe` just ends the swipe.
 

@@ -31,7 +31,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -132,6 +135,8 @@ fun ConnectionStatusChip(
             .padding(end = 4.dp)
             .clip(RoundedCornerShape(50))
             .clickable(onClickLabel = actionLabel, role = Role.Button, onClick = onClick)
+            // TalkBack reads the new label when the connection changes.
+            .semantics { liveRegion = LiveRegionMode.Polite }
             .padding(horizontal = 10.dp, vertical = 8.dp)
     ) {
         Box(

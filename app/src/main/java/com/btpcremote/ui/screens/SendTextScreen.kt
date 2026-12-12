@@ -38,6 +38,10 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import android.widget.Toast
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import com.btpcremote.data.AppSettings
 import com.btpcremote.hid.PcKeyboard
 import com.btpcremote.session.SendTiming
@@ -272,7 +276,13 @@ fun SendTextScreen(
                             Text(
                                 "Typing starts in $startsIn s. Click into the window on the PC where the text should go.",
                                 color = MaterialTheme.colorScheme.primary,
-                                style = MaterialTheme.typography.bodyLarge
+                                style = MaterialTheme.typography.bodyLarge,
+                                // A fixed description, so TalkBack says it once
+                                // instead of again on every tick of the count.
+                                modifier = Modifier.semantics {
+                                    contentDescription = "Typing starts in a few seconds. Click into the window on the PC where the text should go."
+                                    liveRegion = LiveRegionMode.Polite
+                                }
                             )
                         }
                         // After a send that auto-clear emptied the box, the preview
@@ -289,7 +299,7 @@ fun SendTextScreen(
                             }
                         }
                         sendFailure?.let {
-                            Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyLarge)
+                            Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                         }
                         if (!isSending && !isConnected) {
                             Text(
@@ -305,14 +315,16 @@ fun SendTextScreen(
                             Text(
                                 "Sent $lastSentCharCount character(s) ✓",
                                 color = MaterialTheme.colorScheme.primary,
-                                style = MaterialTheme.typography.bodyLarge
+                                style = MaterialTheme.typography.bodyLarge,
+                                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
                             )
                         }
                         if (isSending && isPaused) {
                             Text(
                                 "Paused",
                                 color = MaterialTheme.colorScheme.secondary,
-                                style = MaterialTheme.typography.bodyLarge
+                                style = MaterialTheme.typography.bodyLarge,
+                                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
                             )
                         }
                     }

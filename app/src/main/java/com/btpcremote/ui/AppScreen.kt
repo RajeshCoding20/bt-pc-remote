@@ -6,6 +6,8 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.core.content.ContextCompat
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -318,7 +320,8 @@ fun AppScreen(viewModel: AppViewModel = viewModel()) {
                                     else -> stringResource(R.string.app_name)
                                 },
                                 maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.semantics { heading() }
                             )
                         },
                         actions = {

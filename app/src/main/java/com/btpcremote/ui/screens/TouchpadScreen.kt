@@ -30,6 +30,10 @@ import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.btpcremote.hid.HidBridge
@@ -141,12 +145,22 @@ private fun ScrollStrip(scrollSpeed: Float, reverseScroll: Boolean) {
                         HidBridge.sendMouseReport(0, 0, 0, wheel.toByte())
                     }
                 }
+            }
+            // One TalkBack item with its own actions (in TalkBack's Actions
+            // menu), instead of two arrow labels that did nothing when
+            // double-tapped.
+            .clearAndSetSemantics {
+                contentDescription = "Scroll strip"
+                customActions = listOf(
+                    CustomAccessibilityAction("Scroll up on the PC") { HidBridge.sendMouseReport(0, 0, 0, ACCESSIBILITY_SCROLL_STEPS); true },
+                    CustomAccessibilityAction("Scroll down on the PC") { HidBridge.sendMouseReport(0, 0, 0, (-ACCESSIBILITY_SCROLL_STEPS).toByte()); true }
+                )
             },
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Icon(Icons.Filled.KeyboardArrowUp, contentDescription = "Scroll up", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Scroll down", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Icon(Icons.Filled.KeyboardArrowUp, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -254,6 +268,9 @@ private fun wheelSteps(fingerDy: Float, scrollSpeed: Float, reverse: Boolean): F
 
 /** Hold this long without moving to drag or right-click (the user chose 0.4 s; fixed, not the system long-press time, so it's the same on every phone). */
 private const val HOLD_MILLIS = 400L
+
+/** Wheel notches per TalkBack scroll action (about 9 lines in Windows' default 3 lines per notch). */
+private const val ACCESSIBILITY_SCROLL_STEPS: Byte = 3
 
 // Scales how many raw drag pixels it takes to register as one wheel "click" -
 // without this, a fast drag would instantly max out the wheel byte.
