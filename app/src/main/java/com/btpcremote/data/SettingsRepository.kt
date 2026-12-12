@@ -276,6 +276,13 @@ class SettingsRepository(private val context: Context) {
                     prefs[Keys.CUSTOM_SHORTCUTS] = encodeShortcuts(DefaultShortcuts.list)
                 }
                 prefs[Keys.SHORTCUTS_SEEDED] = true
+            } else {
+                // Round 6: an install still on the untouched old starter
+                // list gets the new one; any edited list is left alone.
+                val stored = decodeShortcuts(prefs[Keys.CUSTOM_SHORTCUTS] ?: "")
+                DefaultShortcuts.upgradeIfUntouched(stored)?.let {
+                    prefs[Keys.CUSTOM_SHORTCUTS] = encodeShortcuts(it)
+                }
             }
         }
     }

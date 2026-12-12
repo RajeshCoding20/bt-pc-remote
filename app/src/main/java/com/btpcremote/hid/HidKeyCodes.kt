@@ -34,6 +34,7 @@ object HidKeyCodes {
     const val KEY_END: Byte = 0x4D
     const val KEY_DELETE: Byte = 0x4C
     const val KEY_INSERT: Byte = 0x49
+    const val KEY_PERIOD: Byte = 0x37 // '.' on US (Win+. opens the emoji panel)
 
     const val KEY_F1: Byte = 0x3A
     const val KEY_F2: Byte = 0x3B

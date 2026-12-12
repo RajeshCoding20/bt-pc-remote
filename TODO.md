@@ -200,13 +200,17 @@ if it's still exactly the old default list; all three new settings now.
   quick-keys row. Pick one home for each: Keyboard; Touchpad's row keeps
   only Copy and Paste.~~ Done in step 6b (Shortcuts' starters in 6c).
 - **Shortcuts** (step 6c):
-  - Replace the duplicate defaults (Copy, Paste, Cut, Undo, Select All,
+  - ~~Replace the duplicate defaults (Copy, Paste, Cut, Undo, Select All,
     plus Lock screen and Show desktop, now on Controls → System) with
     Task View (Win+Tab), Alt+Tab, Alt+F4, Ctrl+T, Ctrl+Shift+T, Win+. and
     virtual desktop left/right. (Win+Shift+S is left out: it's System's
-    Screenshot button.)
-  - Show shortcuts as a 2–3 column grid.
-  - Edit via long-press or a pencil icon, with an always-visible "+" button.
+    Screenshot button.)~~ Done in step 6c.
+  - ~~Show shortcuts as a 2–3 column grid.~~ Done in 6c (2 columns, 1 at
+    1.5x font and up).
+  - ~~Edit via long-press or a pencil icon, with an always-visible "+"
+    button.~~ Done in 6c (long-press; floating Add button).
+  - Tapping the words "Edit mode" doesn't flip its switch (only the switch
+    does). Small; fold into Round 7.
   - Later: multi-step macros, drag to reorder, export/import, and Mac
     presets (Cmd instead of Win).
 - **Other settings to add** (step 6d):

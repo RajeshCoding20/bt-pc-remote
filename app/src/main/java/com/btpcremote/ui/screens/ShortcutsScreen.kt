@@ -12,19 +12,24 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -47,7 +52,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.btpcremote.data.CustomShortcut
 import com.btpcremote.data.ShortcutColor
@@ -83,16 +91,38 @@ private val namedKeys = listOf(
     NamedKey("↓", HidKeyCodes.KEY_DOWN_ARROW),
     NamedKey("←", HidKeyCodes.KEY_LEFT_ARROW),
     NamedKey("→", HidKeyCodes.KEY_RIGHT_ARROW)
-)
+) + (1..12).map { n ->
+    // F-keys (Round 6): the starter "Close window" is Alt+F4, and without
+    // these it couldn't be shown or saved in the edit dialog.
+    NamedKey("F$n", (HidKeyCodes.KEY_F1 + n - 1).toByte())
+}
+
+/** "Ctrl+Shift+T", "Win+Tab", "Alt+F4" - shown under each tile's name. */
+private fun comboLabel(s: CustomShortcut): String {
+    val m = s.modifiers.toInt()
+    val parts = buildList {
+        if (m and HidKeyCodes.MOD_LEFT_CTRL.toInt() != 0) add("Ctrl")
+        if (m and HidKeyCodes.MOD_LEFT_ALT.toInt() != 0) add("Alt")
+        if (m and HidKeyCodes.MOD_LEFT_SHIFT.toInt() != 0) add("Shift")
+        if (m and HidKeyCodes.MOD_LEFT_GUI.toInt() != 0) add("Win")
+        add(
+            namedKeys.firstOrNull { it.usageId == s.key }?.label
+                ?: KeyCharMap.charFor(s.key, KeyboardLayouts.US)?.uppercaseChar()?.toString()
+                ?: "?"
+        )
+    }
+    return parts.joinToString("+")
+}
 
 /**
  * Customizable shortcuts: a single ordered, editable list (seeded once with
- * sensible defaults - see [com.btpcremote.data.DefaultShortcuts])
- * rather than a fixed built-in set plus a separate custom-only list. Edit
- * mode is what turns this from "a row of buttons" into a real customization
- * surface: reorder with the arrows, restyle/rename/rebind via the row itself,
- * or delete - all in place, no separate hidden settings screen.
+ * starter shortcuts - see [com.btpcremote.data.DefaultShortcuts]). Since
+ * Round 6 a grid of tiles (2 columns, 1 at large font sizes): tap sends,
+ * long-press edits. Edit mode adds move-earlier/later and remove buttons to
+ * every tile, and a tap there edits too. "Add" is a floating button, so it's
+ * always on screen however long the list gets.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ShortcutsScreen(
     shortcuts: List<CustomShortcut>,
@@ -103,71 +133,90 @@ fun ShortcutsScreen(
     var editingShortcut by remember { mutableStateOf<CustomShortcut?>(null) }
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
+    // 1 column at large font sizes. Also in Edit mode when a half-width tile
+    // (screen minus 16dp padding each side and an 8dp gap, halved) can't fit
+    // its three 48dp buttons plus 12dp padding each side: on narrow phones or
+    // a large Display size the bin would otherwise be squeezed off the tile.
+    val halfTileDp = (LocalConfiguration.current.screenWidthDp - 40) / 2
+    val columns = if (LocalDensity.current.fontScale >= 1.5f || (editMode && halfTileDp < 3 * 48 + 24)) 1 else 2
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+    Box(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 16.dp)
+                .padding(top = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text("Shortcuts", style = MaterialTheme.typography.titleLarge)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Edit mode", style = MaterialTheme.typography.bodyMedium)
-                Switch(checked = editMode, onCheckedChange = { editMode = it })
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Shortcuts", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Edit mode", style = MaterialTheme.typography.bodyMedium)
+                    Switch(checked = editMode, onCheckedChange = { editMode = it })
+                }
             }
-        }
-        if (editMode) {
             Text(
-                "Tap a shortcut to rename or restyle it, use the arrows to reorder, " +
-                    "or the trash icon to remove it.",
+                if (editMode) "Tap a shortcut to change it; arrows move it, the bin removes it."
+                else "Tap to send to the PC. Long-press to change.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-        }
-
-        LazyColumn(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            itemsIndexed(shortcuts, key = { _, s -> s.id }) { index, shortcut ->
-                ShortcutRow(
-                    shortcut = shortcut,
-                    editMode = editMode,
-                    canMoveUp = index > 0,
-                    canMoveDown = index < shortcuts.lastIndex,
-                    onFire = {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        // Win-key combos (e.g. the default "Lock screen" Win+L)
-                        // are shell hotkeys that need a gap between press and
-                        // release - same reason as System's Lock/Screenshot.
-                        if (shortcut.modifiers.toInt() and HidKeyCodes.MOD_LEFT_GUI.toInt() != 0) {
-                            scope.launch { HidBridge.pressKeyComboPaced(shortcut.modifiers, shortcut.key) }
-                        } else {
-                            HidBridge.pressKeyCombo(shortcut.modifiers, shortcut.key)
-                        }
-                    },
-                    onEdit = { editingShortcut = shortcut },
-                    onRemove = { onShortcutsChanged(shortcuts.filterNot { it.id == shortcut.id }) },
-                    onMoveUp = { onShortcutsChanged(shortcuts.moved(index, index - 1)) },
-                    onMoveDown = { onShortcutsChanged(shortcuts.moved(index, index + 1)) }
+            if (shortcuts.isEmpty()) {
+                Text(
+                    "No shortcuts yet. Tap Add to make one.",
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.padding(top = 24.dp)
                 )
             }
-            item {
-                OutlinedButton(
-                    onClick = { showAddDialog = true },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Icon(Icons.Filled.Add, contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text("Add custom shortcut")
+
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(columns),
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                // Room under the last tiles so the Add button never covers them.
+                contentPadding = PaddingValues(bottom = 88.dp)
+            ) {
+                itemsIndexed(shortcuts, key = { _, s -> s.id }) { index, shortcut ->
+                    ShortcutTile(
+                        shortcut = shortcut,
+                        editMode = editMode,
+                        canMoveEarlier = index > 0,
+                        canMoveLater = index < shortcuts.lastIndex,
+                        onFire = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            // Win-key combos (Win+Tab, Win+.) are shell hotkeys
+                            // that need a gap between press and release - same
+                            // reason as System's Lock/Screenshot.
+                            if (shortcut.modifiers.toInt() and HidKeyCodes.MOD_LEFT_GUI.toInt() != 0) {
+                                scope.launch { HidBridge.pressKeyComboPaced(shortcut.modifiers, shortcut.key) }
+                            } else {
+                                HidBridge.pressKeyCombo(shortcut.modifiers, shortcut.key)
+                            }
+                        },
+                        onEdit = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            editingShortcut = shortcut
+                        },
+                        onRemove = { onShortcutsChanged(shortcuts.filterNot { it.id == shortcut.id }) },
+                        onMoveEarlier = { onShortcutsChanged(shortcuts.moved(index, index - 1)) },
+                        onMoveLater = { onShortcutsChanged(shortcuts.moved(index, index + 1)) }
+                    )
                 }
             }
         }
+        ExtendedFloatingActionButton(
+            onClick = { showAddDialog = true },
+            icon = { Icon(Icons.Filled.Add, contentDescription = null) },
+            text = { Text("Add") },
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(16.dp)
+        )
     }
 
     if (showAddDialog) {
@@ -200,31 +249,36 @@ private fun <T> List<T>.moved(from: Int, to: Int): List<T> {
     return mutable
 }
 
+/** One shortcut: colored icon, name and its keys. Tap sends (edits in Edit mode); long-press edits. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ShortcutRow(
+private fun ShortcutTile(
     shortcut: CustomShortcut,
     editMode: Boolean,
-    canMoveUp: Boolean,
-    canMoveDown: Boolean,
+    canMoveEarlier: Boolean,
+    canMoveLater: Boolean,
     onFire: () -> Unit,
     onEdit: () -> Unit,
     onRemove: () -> Unit,
-    onMoveUp: () -> Unit,
-    onMoveDown: () -> Unit
+    onMoveEarlier: () -> Unit,
+    onMoveLater: () -> Unit
 ) {
     Surface(
-        onClick = if (editMode) onEdit else onFire,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.medium)
+            .combinedClickable(
+                onClick = if (editMode) onEdit else onFire,
+                onLongClick = onEdit,
+                onLongClickLabel = "Change ${shortcut.label}"
+            ),
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceVariant,
         tonalElevation = 1.dp
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Box(
                 modifier = Modifier
@@ -235,16 +289,30 @@ private fun ShortcutRow(
             ) {
                 Icon(shortcut.icon.toImageVector(), contentDescription = null, tint = Color.White)
             }
-            Text(shortcut.label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            Text(
+                shortcut.label,
+                style = MaterialTheme.typography.titleSmall,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                comboLabel(shortcut),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
             if (editMode) {
-                IconButton(onClick = onMoveUp, enabled = canMoveUp) {
-                    Icon(Icons.Filled.KeyboardArrowUp, contentDescription = "Move ${shortcut.label} up")
-                }
-                IconButton(onClick = onMoveDown, enabled = canMoveDown) {
-                    Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Move ${shortcut.label} down")
-                }
-                IconButton(onClick = onRemove) {
-                    Icon(Icons.Filled.Delete, contentDescription = "Remove ${shortcut.label}")
+                Row {
+                    IconButton(onClick = onMoveEarlier, enabled = canMoveEarlier) {
+                        Icon(Icons.Filled.KeyboardArrowLeft, contentDescription = "Move ${shortcut.label} earlier")
+                    }
+                    IconButton(onClick = onMoveLater, enabled = canMoveLater) {
+                        Icon(Icons.Filled.KeyboardArrowRight, contentDescription = "Move ${shortcut.label} later")
+                    }
+                    IconButton(onClick = onRemove) {
+                        Icon(Icons.Filled.Delete, contentDescription = "Remove ${shortcut.label}")
+                    }
                 }
             }
         }
@@ -328,7 +396,13 @@ private fun ShortcutEditDialog(
                 }
 
                 Text("Modifiers:", style = MaterialTheme.typography.labelLarge)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    // Scrolls so "Win" isn't squeezed to nothing at large font sizes.
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     FilterChip(selected = ctrl, onClick = { ctrl = !ctrl }, label = { Text("Ctrl") })
                     FilterChip(selected = shift, onClick = { shift = !shift }, label = { Text("Shift") })
                     FilterChip(selected = alt, onClick = { alt = !alt }, label = { Text("Alt") })

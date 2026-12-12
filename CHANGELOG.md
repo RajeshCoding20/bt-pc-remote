@@ -5,6 +5,37 @@ tracked in [TODO.md](TODO.md).
 
 ---
 
+## 2026-12-13: Round 6, step 6c: Shortcuts
+
+- **New starter shortcuts:** Task View (Win+Tab), Alt+Tab, Close window
+  (Alt+F4), New tab (Ctrl+T), Reopen closed tab (Ctrl+Shift+T), Emoji
+  (Win+.), Desktop left and Desktop right (Ctrl+Win+← / →). Copy, Paste,
+  Cut, Undo and Select All are gone (they're on Keyboard), and so are
+  Lock screen and Show desktop (Controls → System).
+- **Existing installs:** the new list replaces the saved one only if it's
+  still exactly the old starter list (same shortcuts, names, keys, icons,
+  colors and order). Anything changed, added, removed or reordered keeps
+  the user's own list. An empty list stays empty.
+- **A grid of tiles**, 2 across (1 across at 1.5x font and up). Each tile
+  shows its icon, name and keys ("Ctrl+Shift+T"). Tap sends; **long-press
+  edits**. Edit mode adds ‹ › (move earlier/later) and a bin to each tile.
+  On narrow screens (or a large Display size) Edit mode switches to one
+  column, so those buttons aren't squeezed off the tile (code review find;
+  checked at 360 dp wide).
+- **"Add" is a floating button**, always on screen however long the list.
+- The edit dialog's key list gains **F1–F12** (needed to show and save
+  Alt+F4), and its Ctrl/Shift/Alt/Win row scrolls, so Win no longer gets
+  squeezed to nothing at large font sizes.
+- New icons for the starters: Task View, Close, New tab, Reopen (history),
+  Emoji, and left/right chevrons.
+- **Tested on the phone and PC:** the phone's untouched old list was
+  swapped on first launch. Key logger got Ctrl+T, Ctrl+Shift+T, Alt+F4;
+  Task View opened (foreground "Task View"), Emoji opened the emoji panel
+  (screenshot), Desktop right/left moved to the next desktop and back.
+  Long-press and Edit-mode taps open the editor and send nothing; ‹ › move
+  a tile and back; Close window's editor shows Alt + F4. Screenshots at 1x
+  and 2x. 57 unit tests pass (8 new ones on when the list is swapped).
+
 ## 2026-12-13: Round 6, step 6b: one home for the editing keys
 
 - **Keyboard is the home** of Select all, Cut, Copy, Paste, Undo and Redo.

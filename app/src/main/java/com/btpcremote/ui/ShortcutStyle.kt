@@ -3,10 +3,16 @@ package com.btpcremote.ui
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.ChevronLeft
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.ContentCut
 import androidx.compose.material.icons.filled.ContentPaste
+import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.DesktopWindows
+import androidx.compose.material.icons.filled.EmojiEmotions
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Redo
@@ -15,6 +21,7 @@ import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Tab
 import androidx.compose.material.icons.filled.Undo
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.ui.graphics.Color
@@ -44,6 +51,13 @@ fun ShortcutIcon.toImageVector(): ImageVector = when (this) {
     ShortcutIcon.SAVE -> Icons.Filled.Save
     ShortcutIcon.REFRESH -> Icons.Filled.Refresh
     ShortcutIcon.BOLT -> Icons.Filled.Bolt
+    ShortcutIcon.TASK_VIEW -> Icons.Filled.Dashboard
+    ShortcutIcon.CLOSE -> Icons.Filled.Close
+    ShortcutIcon.NEW_TAB -> Icons.Filled.Tab
+    ShortcutIcon.REOPEN -> Icons.Filled.History
+    ShortcutIcon.EMOJI -> Icons.Filled.EmojiEmotions
+    ShortcutIcon.PREVIOUS -> Icons.Filled.ChevronLeft
+    ShortcutIcon.NEXT -> Icons.Filled.ChevronRight
 }
 
 /** Fixed, legible-on-both-themes swatch per color - shown as a filled circle behind the icon. */

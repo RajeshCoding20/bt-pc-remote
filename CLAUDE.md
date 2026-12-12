@@ -44,7 +44,8 @@ Settings opens from a gear icon in the top bar.
 - **Touchpad**: cursor move, scroll strip, left/right click, quick-keys bar
 - **Keyboard**: full keyboard for typing directly; "Show mini touchpad"
   switch (also on Send Text) for moving/clicking without leaving the tab
-- **Shortcuts**: user-defined custom key combinations, saved
+- **Shortcuts**: user-defined key combinations, saved; a grid of tiles
+  (tap sends, long-press edits). Starter list in `DefaultShortcuts`
 - **Media controls**: play/pause, volume, next/previous track
 - **System Control**: Jiggler at the top (keeps the PC awake; runs in the
   service, works on any PC; the notification's Stop button turns it off),

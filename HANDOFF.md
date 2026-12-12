@@ -47,10 +47,12 @@ Also read: `CLAUDE.md` (project rules), `TODO.md` (agreed plan),
 - **Round 6 (fewer tabs)** plan approved 2026-12-13 (decisions in
   TODO.md Round 6). 6a (5 tabs, Controls tab, Settings behind a gear) is
   pushed (`83cf1f3`). 6b (Touchpad quick keys: Esc, Tab, ⌫, Ctrl+C,
-  Ctrl+V) is built and tested; commit/push when the user says "push".
-  Next: 6c
-  (Shortcuts: new starter list, grid, long-press/pencil edit), 6d
-  (haptics, keep screen on, theme).
+  Ctrl+V) is pushed (`d3906f9`). 6c (Shortcuts: new starter list swapped
+  in only for untouched old lists, grid of tiles, long-press to edit,
+  floating Add, F1–F12 in the key picker) is pushed. Next: 6d (haptics, keep screen on, theme).
+  The test phone's settings before 6c's swap are backed up at
+  C:\Users\mahes\AppData\Local\Temp\claude\s\267736513333\scratchpad\backup_app_settings.preferences_pb
+  (scratchpad; may be cleared).
 - **Never actually shut down, restart, hibernate, sign out or switch user
   on the PC in tests.** The user deferred all of these (and the 5e review
   fixes: Hibernate's closing Escs, buttons disabled during a sequence) to
