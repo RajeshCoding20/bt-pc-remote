@@ -1,6 +1,6 @@
 # HANDOFF: read this first in a new Claude Code session
 
-Written 2026-12-07, updated 2026-12-08 (Round 5 steps 5a-5d done). It records what has been
+Written 2026-12-07, updated 2026-12-12 (Round 5 complete). It records what has been
 built, fixed and verified, how it works, and how to test, so a new session
 does not need to re-investigate or re-test any of it.
 
@@ -26,11 +26,13 @@ Also read: `CLAUDE.md` (project rules), `TODO.md` (agreed plan),
 
 ## 2. Current state
 
-- **Rounds 1-4 are done and pushed** (see CHANGELOG.md).
-- **Round 5 (per-tab polish)** runs as one commit per step, all optional
-  items included (agreed 2026-12-08). Steps 5a-5d are done, tested on the
-  phone and PC, reviewed by the code-reviewer subagent, and **pushed to
-  both remotes** (last commit `917ad47`):
+- **Rounds 1-5 are done** (see CHANGELOG.md). 5a-5d are pushed; 5e is
+  committed/pushed when the user says "push".
+- **Round 5 (per-tab polish)** ran as one commit per step, all optional
+  items included (agreed 2026-12-08). 5a-5d were reviewed by the
+  code-reviewer subagent, 5e by the `/code-review` skill (point it at
+  `D:/bt-remote`: run without a path it reviews the session's start
+  folder, which isn't this repo):
   - 5a Keyboard: Ctrl/Alt/Shift/Win sticky row, F1-F12, Start (Win), hint.
   - 5b Send Text: Paste/Clear, speed chip, send preview, Options sheet
     (Send Text settings moved out of Settings), "Send in 3 s" countdown.
@@ -38,24 +40,20 @@ Also read: `CLAUDE.md` (project rules), `TODO.md` (agreed plan),
     control the PC, Stop, seek (arrow keys), Fullscreen (F).
   - 5d Present: huge Prev/Next, F5 / Shift+F5, Black/White, laser pointer
     on the pad, elapsed clock, keep screen on, volume buttons turn slides.
-- **Next: step 5e, the System tab.** Approved plan:
-  - Restart and Shutdown in the same style, told apart by icon and text
-    (no red "danger" styling on one only).
-  - Add Show desktop (Win+D, moved from Present), File Explorer (Win+E),
-    Settings (Win+I), Run (Win+R), Switch user (via Ctrl+Alt+Del) and
-    Hibernate. Hibernate caveats to show: hibernation must be enabled on
-    the PC, and its power-menu letter depends on the Windows display
-    language (as do Shutdown/Restart's U/R letters).
-  - **Do not actually shut down, restart, hibernate, sign out or switch
-    user on the PC in tests** unless the user agrees. Check the safe ones
-    (Win+D/E/I/R) with the key logger / foreground-window script.
-  - Change only the System tab's contents; moving things between tabs is
-    Round 6.
-- After 5e: Round 5 is complete; update TODO.md and CHANGELOG.md, then
-  Round 6 (fewer tabs) per TODO.md.
+  - 5e System: groups Open (Show desktop, File Explorer, Settings, Run,
+    Screenshot, Task Manager), Session (Lock, Switch user, Sign out) and
+    Power (Sleep, Hibernate, Restart, Shut down); all Session/Power
+    buttons one outlined style; one per row from 1.5x font.
+- **Next: Round 6 (fewer tabs)** per TODO.md. Plan it first and wait for
+  approval.
+- **Never actually shut down, restart, hibernate, sign out or switch user
+  on the PC in tests.** The user deferred all of these (and the 5e review
+  fixes: Hibernate's closing Escs, buttons disabled during a sequence) to
+  one final verification pass right before the Play Store release; see
+  TODO.md Round 8. Don't ask to test them before then.
 - **Still open from earlier rounds:** macOS and Linux layouts untested;
   the layout row on the wizard's last step (needs a fresh pairing);
-  Round 8 verification of Lock, Sign Out, Shutdown and Restart.
+  Round 8 verification that the System power/session actions fire.
 
 ## 3. Test environment
 
@@ -123,8 +121,18 @@ presses() { $A logcat -d -v time -s BluetoothHidManager | grep "sendKeyboardRepo
   F24 at the start of every log is the script focusing itself.
 - `vol.ps1`: prints the PC's master volume and mute via Core Audio COM.
   Leave the PC at the volume you found (it was 80%).
-- `fgwin.ps1`: prints the foreground window's title and process, for
-  hotkeys that open windows (Win+R, Start).
+- `fgwin.ps1`: prints the foreground window's title, class and process,
+  for hotkeys that open windows (Win+R, Start).
+- `closefg.ps1 -Class <class>`: WM_CLOSE to the foreground window only if
+  its class matches (CabinetWClass = Explorer, `#32770` = Run,
+  ApplicationFrameWindow = Settings). Doesn't work on Task Manager (it
+  runs elevated, so Windows blocks the message): close it with Alt+F4
+  from the phone's Keyboard tab instead.
+- **The secure desktop (Ctrl+Alt+Del screen) can't be seen** from scripts
+  or screenshots; ask the user to watch the PC. In 5e the Keyboard tab
+  (Ctrl once, Alt once, Delete quick key, Down arrow, Esc) sent it.
+- **The remote can be found switched off** ("Remote off" chip) after a
+  previous session; tap "Turn on" first.
 
 ### Toggling this PC's Bluetooth radio (no admin needed)
 
@@ -244,14 +252,19 @@ Always restore the phone settings after testing.
 | PC keyboard layouts (Round 2) | Tables for US, UK, German, French, Spanish, Italian, US-International; shortcuts translated by letter | 2026-12-08, Windows 11: each layout added temporarily, every character the app offers typed from the phone into a test window and compared - all 7 exact (after dropping Ÿ on French/US-Intl). German and French Ctrl+Z undo; French Ctrl+Y doesn't. Layouts removed afterwards |
 | Wizard took headphones for the new PC | Snapshot taken only once visible and readable; non-PC classes ignored; both permissions requested | Reproduced by revoking the permission and granting it from the wizard: "bonded baseline taken: 4 device(s)", nothing flagged |
 | Round 5 steps 5a-5d | See CHANGELOG (each entry lists its tests) | Key logger on the PC, PC volume read via Core Audio, screenshots at 1x and 2x font |
+| Round 5 step 5e: System tab | See CHANGELOG | Win+D/E/I/R, Task Manager, Screenshot checked by the PC's front window; Ctrl+Alt+Del + Down lands on Switch user (user watched, Enter not sent); dialogs' Cancel sends 0 reports; 1x and 2x font |
 
 **Known limitations the user accepted:**
 - The wakelock test ran on USB power (USB can keep the CPU awake).
 - "Overwrite" breaks mid-word at the largest font size.
 - "Right Click" truncates at the largest font size.
 
-**Never verified:** that Lock, Sign Out, Shutdown and Restart actually fire
-on the PC. This is deliberately deferred; it's listed in TODO.md Round 8.
+**Never verified:** that Lock, Sleep, Sign out, Switch user (its final
+Enter), Hibernate, Shut down and Restart actually fire on the PC. This is
+deliberately deferred to the final pass before release (TODO.md Round 8),
+as are the 5e review fixes (Hibernate's Escs, disabled buttons during a
+sequence: built, build clean, not seen working). Hibernation is
+off on the test PC (`powercfg /a`), so Hibernate does nothing there.
 
 ## 6. Decisions already made (don't re-ask)
 
@@ -270,5 +283,13 @@ on the PC. This is deliberately deferred; it's listed in TODO.md Round 8.
 - **Laser pointer** = Ctrl+L while a finger is on the Present pad, Ctrl+A
   on lift; off by default (those keys mean other things outside a
   PowerPoint slideshow).
+- **System power actions:** Sign out / Hibernate / Restart / Shut down go
+  through Win+X -> U -> I/H/R/U (English letters; the ⓘ box says so).
+  Switch user is Ctrl+Alt+Del -> Down -> Enter (Lock is selected first;
+  confirmed by the user on Windows 11). All five ask first; Lock and
+  Sleep don't. No brightness control. Hibernate ends with Esc, Esc (closes
+  the menu if H matched nothing); the others don't (Esc could cancel the
+  "apps are preventing shutdown" screen). The System buttons are disabled
+  while a sequence runs (`AppViewModel.systemSequenceRunning`).
 - **Round order is fixed in TODO.md:** 1 connection overhaul, 2 keyboard
   layout, 3–6 the remaining review items, 7 accessibility, 8 release prep.

@@ -31,10 +31,10 @@ report results before committing.
 8. **Release prep.**
 
 Rounds 3–6 are the remaining review items. Rounds 1, 2, 7 and 8 were set
-explicitly; 3–6 keep the review's suggested order. Rounds 1–4 are done
-(see CHANGELOG.md). Round 5 runs as steps 5a Keyboard, 5b Send Text,
-5c Media, 5d Present, 5e System, one commit each; all optional items
-are in (agreed 2026-12-08). The old "UI fixes a/c/d" have no record
+explicitly; 3–6 keep the review's suggested order. Rounds 1–5 are done
+(see CHANGELOG.md); Round 6 is next. Round 5 ran as steps 5a Keyboard,
+5b Send Text, 5c Media, 5d Present, 5e System, one commit each, with all
+optional items in (agreed 2026-12-08). The old "UI fixes a/c/d" have no record
 beyond round C (done); treat them as covered by Round 5.
 
 ---
@@ -176,14 +176,14 @@ were not built.
   - Keep the phone screen on while this tab is open.
   - Remove Win+D, Alt+Tab and the unclear "Pause/Resume".
   - Rename "Pointer surface" to "Move mouse pointer".
-- **System:**
-  - ~~Shorten the warning paragraph to "Windows only" plus an ⓘ for
-    details.~~ Done 2026-12-07 (see CHANGELOG.md).
+- ~~**System:**~~ Done in step 5e (see CHANGELOG.md). Round 5 is complete.
+  - Shorten the warning paragraph to "Windows only" plus an ⓘ for
+    details (done 2026-12-07).
   - Restart and Shutdown are both dangerous; give them the same style and
     tell them apart by icon and text.
   - Add Hibernate, Switch user, File Explorer (Win+E), Settings (Win+I),
     Run (Win+R) and Show desktop.
-  - Don't fake brightness control.
+  - Don't fake brightness control (none was added).
 
 ## Round 6: Fewer tabs, less duplication
 
@@ -217,9 +217,9 @@ were not built.
 - **TalkBack and the touchpad.** TalkBack makes the drag pad unusable by
   design. At minimum, give the Left/Right Click buttons clear labels.
   Optionally add an arrow-key "move pointer" mode.
-- **Color-only meaning.** Restart vs Shutdown differ only by red vs pink;
-  differ by icon and text instead. The status chip already has text, so it
-  is OK.
+- ~~**Color-only meaning.**~~ Restart vs Shutdown differed only by red vs
+  pink; since step 5e all session and power buttons share one style and
+  differ by icon and text. The status chip already has text, so it is OK.
 - **Contrast.** Run Accessibility Scanner on the grey Undo/Redo keys and
   the light-blue-on-light-blue buttons (target 4.5:1).
 - **Largest font size.** Every button at least 48 dp, labels wrap instead
@@ -246,6 +246,17 @@ were not built.
 - **Listing text.** State clearly that System controls are Windows-only;
   the other tabs work on macOS and Linux.
 - **Android 15+ edge-to-edge.** Check landscape and the camera cutout.
-- **Verify** that Lock, Sign Out, Shutdown and Restart actually fire on the
-  PC. This is deferred from an earlier round and still untested.
+- **Final verification pass, right before the Play Store release** (the
+  user decided 2026-12-12: not before). Check that Lock, Sleep, Sign out,
+  Switch user, Hibernate, Shut down and Restart actually fire on the PC;
+  they log the user out or turn the PC off, so only with the user's OK at
+  the time. Include the 5e review fixes, which are built but not yet seen
+  working:
+  - Hibernate's two Escs close the Win+X menu when H matches nothing
+    (with hibernation off, as on the test PC, this is a safe check).
+  - The System buttons are disabled while a sequence is sending.
+  - Hibernate with hibernation on and shown in the power menu.
+  Already checked in 5e: Ctrl+Alt+Del opens with Lock selected and Down
+  moves to Switch user (Enter not sent); every confirm dialog's Cancel
+  sends nothing.
 - **Crash visibility.** Use Play Console vitals; no crash-reporting SDK.

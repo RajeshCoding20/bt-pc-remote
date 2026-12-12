@@ -493,7 +493,10 @@ fun AppScreen(viewModel: AppViewModel = viewModel()) {
                         onJigglerEnabledChange = viewModel::setJigglerEnabled,
                         onShutdown = viewModel::sendShutdown,
                         onRestart = viewModel::sendRestart,
-                        onSignOut = viewModel::sendSignOut
+                        onSignOut = viewModel::sendSignOut,
+                        onHibernate = viewModel::sendHibernate,
+                        onSwitchUser = viewModel::sendSwitchUser,
+                        busy = viewModel.systemSequenceRunning
                     )
                 }
                 composable(AppDestination.Presentation.route) {

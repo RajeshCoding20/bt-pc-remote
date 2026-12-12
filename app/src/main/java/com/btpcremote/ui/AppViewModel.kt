@@ -438,18 +438,80 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     /** Same Power User menu path as Shutdown/Restart, just I ("Sign out") instead of U/R - see their kdoc. */
     fun sendSignOut() = sendPowerUserMenuAction(finalKeyLetter = 'i')
 
-    private fun sendPowerUserMenuAction(finalKeyLetter: Char) {
+    /**
+     * Same Power User menu path, H ("Hibernate"). The submenu only lists
+     * Hibernate when hibernation is enabled on the PC (`powercfg /h on`)
+     * AND "Hibernate" is ticked under Power Options -> "Choose what the
+     * power buttons do" -> "Show in power menu" (off by default). Otherwise
+     * H matches nothing and the menu stays open with keyboard focus, where
+     * a later u/r/i typed from the app would shut down, restart or sign out
+     * - so two Escapes close the submenu and the menu afterwards. Only
+     * here: after Restart/Shut down/Sign out an Escape could cancel
+     * Windows' "apps are preventing shutdown" screen.
+     */
+    fun sendHibernate() = sendPowerUserMenuAction(finalKeyLetter = 'h', closeMenuAfter = true)
+
+    /**
+     * Ctrl+Alt+Del, then Down + Enter: the second entry of Windows'
+     * Ctrl+Alt+Del screen (Lock, Switch user, Sign out, ...). The Win+X menu
+     * has no Switch user entry. Ctrl+Alt+Del from a HID keyboard is a real
+     * secure attention sequence, so Windows shows the screen; it takes a
+     * moment to switch desktops, hence the longer first wait. Checked on
+     * Windows 11 (2026-12-12): the screen opens with Lock selected, and
+     * Down moves to Switch user. Picked by position: where switching users
+     * is turned off by policy, the second entry is Sign out (the confirm
+     * dialog and the ⓘ box say so). The keys are sent blind; there's no way
+     * to see the screen from here.
+     */
+    fun sendSwitchUser() = runSystemSequence {
+        HidBridge.pressKeyComboPaced(
+            (HidKeyCodes.MOD_LEFT_CTRL.toInt() or HidKeyCodes.MOD_LEFT_ALT.toInt()).toByte(),
+            HidKeyCodes.KEY_DELETE
+        )
+        delay(SECURE_SCREEN_OPEN_DELAY_MS)
+        HidBridge.pressKeyCombo(0, HidKeyCodes.KEY_DOWN_ARROW)
+        delay(POWER_MENU_STEP_DELAY_MS)
+        HidBridge.pressKeyCombo(0, HidKeyCodes.KEY_ENTER)
+    }
+
+    /**
+     * True while a multi-step System sequence (power menu, Ctrl+Alt+Del) is
+     * still sending. The System tab disables its buttons meanwhile: another
+     * hotkey in between (Win+D...) would close the menu, and the rest of the
+     * sequence would land in whatever window came to the front.
+     */
+    var systemSequenceRunning by mutableStateOf(false)
+        private set
+
+    private fun runSystemSequence(block: suspend () -> Unit) {
+        if (systemSequenceRunning) return
+        systemSequenceRunning = true
         viewModelScope.launch {
-            // Win+X: open the Power User menu.
-            // Paced: Win+X is a shell hotkey, same as Win+PrtScn - back-to-back
-            // press/release reports may not register (see pressKeyComboPaced).
-            HidBridge.pressKeyComboPaced(HidKeyCodes.MOD_LEFT_GUI, HidKeyCodes.letter('x' - 'a'))
+            try {
+                block()
+            } finally {
+                systemSequenceRunning = false
+            }
+        }
+    }
+
+    private fun sendPowerUserMenuAction(finalKeyLetter: Char, closeMenuAfter: Boolean = false) = runSystemSequence {
+        // Win+X: open the Power User menu.
+        // Paced: Win+X is a shell hotkey, same as Win+PrtScn - back-to-back
+        // press/release reports may not register (see pressKeyComboPaced).
+        HidBridge.pressKeyComboPaced(HidKeyCodes.MOD_LEFT_GUI, HidKeyCodes.letter('x' - 'a'))
+        delay(POWER_MENU_STEP_DELAY_MS)
+        // U: "Shut down or sign out" submenu.
+        HidBridge.pressKeyCombo(0, HidKeyCodes.letter('u' - 'a'))
+        delay(POWER_MENU_STEP_DELAY_MS)
+        // U = Shut down, R = Restart, I = Sign out, H = Hibernate.
+        HidBridge.pressKeyCombo(0, HidKeyCodes.letter(finalKeyLetter - 'a'))
+        if (closeMenuAfter) {
+            // In case the letter matched nothing: close the submenu, then the menu.
             delay(POWER_MENU_STEP_DELAY_MS)
-            // U: "Shut down or sign out" submenu.
-            HidBridge.pressKeyCombo(0, HidKeyCodes.letter('u' - 'a'))
+            HidBridge.pressKeyCombo(0, HidKeyCodes.KEY_ESCAPE)
             delay(POWER_MENU_STEP_DELAY_MS)
-            // U = Shut down, R = Restart, I = Sign out.
-            HidBridge.pressKeyCombo(0, HidKeyCodes.letter(finalKeyLetter - 'a'))
+            HidBridge.pressKeyCombo(0, HidKeyCodes.KEY_ESCAPE)
         }
     }
 
@@ -460,6 +522,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         // sendPowerUserMenuAction) - long enough for the flyout menu's own
         // open animation to finish before the next keystroke targets it.
         private const val POWER_MENU_STEP_DELAY_MS = 400L
+
+        // Ctrl+Alt+Del switches to the secure desktop, which is slower than
+        // a flyout menu opening.
+        private const val SECURE_SCREEN_OPEN_DELAY_MS = 1500L
 
         private const val TAG = "AppViewModel"
     }

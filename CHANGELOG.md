@@ -5,6 +5,67 @@ tracked in [TODO.md](TODO.md).
 
 ---
 
+## 2026-12-12: Round 5, step 5e: System tab (Round 5 complete)
+
+- **Three groups under "Windows only":** Open, Session and Power.
+- **Open** (one tap): **Show desktop** (Win+D, moved here from Present),
+  **File Explorer** (Win+E), **Settings** (Win+I), **Run** (Win+R), plus
+  Screenshot and Task Manager as before.
+- **Session:** Lock, **Switch user** (new) and Sign out.
+- **Power:** Sleep, **Hibernate** (new), Restart and Shut down.
+- **Restart and Shut down look the same now**, like every Session and
+  Power button: outlined, told apart by icon and text. Before, Restart was
+  pink and Shutdown red, so color was the only difference.
+- **Switch user** presses Ctrl+Alt+Del, then Down and Enter: the second
+  entry on that screen (the Win+X menu has no Switch user). **Hibernate**
+  uses the Win+X power menu (H), like Sign out (I), Restart (R) and Shut
+  down (U).
+- **Switch user, Sign out, Hibernate, Restart and Shut down ask first**,
+  each with its own question ("Hibernate the PC?"...). Sleep and Lock
+  don't, as before.
+- **The ⓘ box explains the limits:** the power-menu letters are the
+  English ones (another Windows display language may pick a different
+  entry or nothing); Hibernate needs hibernation turned on on the PC (it's
+  off on many, including the test PC); if switching users is turned off
+  on the PC, the second Ctrl+Alt+Del entry is Sign out instead. The box
+  now scrolls, so it fits at large font sizes.
+- **At large font sizes** (1.5x and up) the buttons go one per row, so
+  labels no longer break mid-word ("Hibern/ate", "Manag/er" at 2x).
+- **The tab scrolls**, since it has more buttons.
+- **Code review fixes:**
+  - Hibernate presses Esc twice afterwards. When Hibernate isn't in the
+    power menu, H matched nothing and left the Win+X menu open, where a
+    later U, R or I typed from the app would have shut down, restarted or
+    signed out without asking. (Only after Hibernate: after Restart or
+    Shut down an Esc could cancel Windows' "apps are preventing shutdown"
+    screen.)
+  - Hibernate's text now says it must be shown in the PC's power menu
+    (Power Options → "Choose what the power buttons do"), which is off by
+    default even with hibernation on.
+  - Switch user's dialog warns that it signs out (and closes apps) on PCs
+    where switching users is turned off.
+  - The System buttons are disabled while a multi-step sequence is still
+    sending (about 1-2 s), so a quick second tap (e.g. Show desktop) can't
+    close the menu and send the rest of the keys into another window.
+  - Not changed: the keys after Ctrl+Alt+Del are sent blind after 1.5 s,
+    as the power menu's always were; there's no way to see the PC's
+    screen.
+  - The Escs and the disabled buttons only show during a real sequence,
+    so they're built but not yet seen working; checked in the final pass
+    before release with the other power actions (TODO.md Round 8).
+- **Tested on the phone and PC:** Show desktop showed the desktop (a
+  second tap brought the windows back); File Explorer, Run, Settings,
+  Task Manager and the snipping overlay each opened, checked by the PC's
+  front window, and were closed again. With the user watching,
+  Ctrl+Alt+Del opened with Lock selected and Down moved to Switch user
+  (Enter was not sent; Esc closed it). Each of the five confirm dialogs
+  showed the right text, and Cancel sent nothing (0 key reports; a key
+  logger on the PC saw nothing). Checked at normal and 2x font size.
+  **Not tried for real** (they'd sign out, switch user or turn the PC
+  off): Switch user's Enter, Sign out, Hibernate, Restart and Shut down;
+  Lock and Sleep weren't re-run (they send the same keys as before). 49
+  unit tests pass.
+
 ## 2026-12-08: Round 5, step 5d: Present tab
 
 - **Huge Previous / Next buttons** (Page Up / Page Down, which PowerPoint,
