@@ -1,6 +1,6 @@
 # HANDOFF: read this first in a new Claude Code session
 
-Written 2026-12-07 at the end of a long session. It records what has been
+Written 2026-12-07, updated 2026-12-08 (Round 5 steps 5a-5d done). It records what has been
 built, fixed and verified, how it works, and how to test, so a new session
 does not need to re-investigate or re-test any of it.
 
@@ -26,22 +26,36 @@ Also read: `CLAUDE.md` (project rules), `TODO.md` (agreed plan),
 
 ## 2. Current state
 
-- **Round 1 plan** (approved 2026-12-07) is split into four steps:
-  - 1a: connection states, Disconnect, backup restore. Done.
-  - 1b: Devices screen, tappable chip, empty state. Done.
-  - 1c: pairing wizard. Done (`6bd956a`).
-  - 1d: onboarding, notification and battery hints, plus the
-    unpair-detection fix. Done (`c9b3b91`). Emulator check (API 28, 30,
-    37) done afterwards. Round 1 is complete; Round 2 (PC keyboard
-    layout) is next. Left: emulator check (Android 9–11 permissions, "not supported").
-- **Decisions for Round 1** (the user said yes to all three):
-  - The wizard may show the phone's own Bluetooth name. Show it only
-    inside the wizard.
-  - Forget opens Android's Bluetooth settings to unpair. Don't use the
-    hidden removeBond API.
-  - Battery: open the battery settings page and link a vendor guide
-    (dontkillmyapp.com). Don't use the Play-restricted
-    REQUEST_IGNORE_BATTERY_OPTIMIZATIONS popup.
+- **Rounds 1-4 are done and pushed** (see CHANGELOG.md).
+- **Round 5 (per-tab polish)** runs as one commit per step, all optional
+  items included (agreed 2026-12-08). Steps 5a-5d are done, tested on the
+  phone and PC, reviewed by the code-reviewer subagent, and **pushed to
+  both remotes** (last commit `917ad47`):
+  - 5a Keyboard: Ctrl/Alt/Shift/Win sticky row, F1-F12, Start (Win), hint.
+  - 5b Send Text: Paste/Clear, speed chip, send preview, Options sheet
+    (Send Text settings moved out of Settings), "Send in 3 s" countdown.
+  - 5c Media: big Vol -/+ with hold-to-repeat, phone volume buttons
+    control the PC, Stop, seek (arrow keys), Fullscreen (F).
+  - 5d Present: huge Prev/Next, F5 / Shift+F5, Black/White, laser pointer
+    on the pad, elapsed clock, keep screen on, volume buttons turn slides.
+- **Next: step 5e, the System tab.** Approved plan:
+  - Restart and Shutdown in the same style, told apart by icon and text
+    (no red "danger" styling on one only).
+  - Add Show desktop (Win+D, moved from Present), File Explorer (Win+E),
+    Settings (Win+I), Run (Win+R), Switch user (via Ctrl+Alt+Del) and
+    Hibernate. Hibernate caveats to show: hibernation must be enabled on
+    the PC, and its power-menu letter depends on the Windows display
+    language (as do Shutdown/Restart's U/R letters).
+  - **Do not actually shut down, restart, hibernate, sign out or switch
+    user on the PC in tests** unless the user agrees. Check the safe ones
+    (Win+D/E/I/R) with the key logger / foreground-window script.
+  - Change only the System tab's contents; moving things between tabs is
+    Round 6.
+- After 5e: Round 5 is complete; update TODO.md and CHANGELOG.md, then
+  Round 6 (fewer tabs) per TODO.md.
+- **Still open from earlier rounds:** macOS and Linux layouts untested;
+  the layout row on the wizard's last step (needs a fresh pairing);
+  Round 8 verification of Lock, Sign Out, Shutdown and Restart.
 
 ## 3. Test environment
 
@@ -88,8 +102,29 @@ presses() { $A logcat -d -v time -s BluetoothHidManager | grep "sendKeyboardRepo
   `cmd statusbar expand-notifications`, then tap the "Expand" content-desc
   (or the chevron at about 963,442). Action buttons only show when
   expanded.
-- **"Speed: default" switch on Send Text:** tapping it toggles the custom
-  typing speed (10/s). Check its label before timing tests.
+- **Send Text speed** is the "Speed: ..." chip (Fast = default). The Send
+  Text options and the "Send in 3 s" countdown are in its Options sheet,
+  not in Settings. Check both before timing tests.
+- **Volume buttons** are taken by the Media and Present tabs (switches on
+  those tabs). Test them with `input keyevent 24/25`; `--longpress` gives
+  only one repeat, so it can't show a real hold.
+- **Tab row at 1x font:** to reach Media/System/Present/Settings, swipe
+  the tab row itself (`input swipe 900 420 100 420 300`), then `tap_text`.
+- **adb can't do two touches at once** (e.g. hold the pad and tap a tab):
+  an `input tap` during an `input swipe` just ends the swipe.
+
+### PC-side test scripts (scratchpad; re-create if it was cleared)
+
+- `keylog.ps1` + `keys.sh <name> <secs>`: a TopMost WinForms window that
+  logs every KeyDown ("Control+L", "[ShiftKey down]", "MediaPlayPause",
+  "VolumeMute"...) and suppresses it; `keys.sh` reads phone commands from
+  stdin (run each with `< /dev/null`) and prints the log. It writes a
+  `.ready` file saying fg/bg: if "NOT RUN (not in front)", just retry.
+  F24 at the start of every log is the script focusing itself.
+- `vol.ps1`: prints the PC's master volume and mute via Core Audio COM.
+  Leave the PC at the volume you found (it was 80%).
+- `fgwin.ps1`: prints the foreground window's title and process, for
+  hotkeys that open windows (Win+R, Start).
 
 ### Toggling this PC's Bluetooth radio (no admin needed)
 
@@ -174,6 +209,18 @@ Always restore the phone settings after testing.
   them for any new settings rows.
 - **Navigation:** a tab row by default, or a dropdown menu in "Menu"
   navigation style.
+- **Round 5 additions:**
+  - `hid/StickyModifiers.kt`: the Keyboard tab's OFF/ONCE/LOCKED
+    modifiers. KeyboardScreen sends everything through one queue
+    (Mutex) and releases held modifiers on tab leave / ON_STOP.
+  - `session/SendTiming.kt`: Send Text's gaps, countdown and the time
+    estimate (unit-tested); RemoteSession's loop uses the same constants.
+  - `ui/PhoneVolumeKeys.kt`: MainActivity.dispatchKeyEvent hands volume
+    buttons to the open tab (`CapturePhoneVolumeKeys`); the handler gets
+    (up, repeat) and returns whether it used the press.
+  - `ui/screens/SendTextOptionsSheet.kt`: the Send Text settings sheet.
+  - Media's hold-to-repeat: the press state drives the repeats; onClick
+    always sends once (so cancelled presses can't break the next tap).
 
 ## 5. Fixed and verified (don't re-test unless the code changes)
 
@@ -196,6 +243,7 @@ Always restore the phone settings after testing.
 | Emulator check: Android 9, 11, 17 | Permission label fixed for Android 9–11 | API 30: no prompts, service registers, wizard visibility works, notification shown. API 28 (emulator has no Bluetooth): onboarding, "No Bluetooth" state, foreground service + notification. API 37 with HID Device turned off (root setprop): "Not supported" after 5 s, help box. AVDs `bt_api28`/`bt_api30` live in `D:\.android\.android\avd`: start with `ANDROID_AVD_HOME` set to that and `-skin 1080x2280` |
 | PC keyboard layouts (Round 2) | Tables for US, UK, German, French, Spanish, Italian, US-International; shortcuts translated by letter | 2026-12-08, Windows 11: each layout added temporarily, every character the app offers typed from the phone into a test window and compared - all 7 exact (after dropping Ÿ on French/US-Intl). German and French Ctrl+Z undo; French Ctrl+Y doesn't. Layouts removed afterwards |
 | Wizard took headphones for the new PC | Snapshot taken only once visible and readable; non-PC classes ignored; both permissions requested | Reproduced by revoking the permission and granting it from the wizard: "bonded baseline taken: 4 device(s)", nothing flagged |
+| Round 5 steps 5a-5d | See CHANGELOG (each entry lists its tests) | Key logger on the PC, PC volume read via Core Audio, screenshots at 1x and 2x font |
 
 **Known limitations the user accepted:**
 - The wakelock test ran on USB power (USB can keep the CPU awake).
@@ -214,5 +262,13 @@ on the PC. This is deliberately deferred; it's listed in TODO.md Round 8.
   No retry loop.
 - **Mouse movement counts in dp** since Round 4 (1.4 cursor steps per dp
   at Mouse speed 1.0x), so speed is the same on every phone.
+- **Send Text Paste** appends the clipboard to the end of the box, read
+  only on that tap.
+- **Phone volume buttons:** Media = PC volume, Present = up next / down
+  previous, both on by default with a switch on the tab; normal phone
+  volume on other tabs or when not connected.
+- **Laser pointer** = Ctrl+L while a finger is on the Present pad, Ctrl+A
+  on lift; off by default (those keys mean other things outside a
+  PowerPoint slideshow).
 - **Round order is fixed in TODO.md:** 1 connection overhaul, 2 keyboard
   layout, 3–6 the remaining review items, 7 accessibility, 8 release prep.
