@@ -196,9 +196,9 @@ if it's still exactly the old default list; all three new settings now.
 - ~~The 8 tabs overflow; only about 3.5 labels are visible at first. Merge
   Media, Present and System into one **Controls** tab.~~ Done in step 6a.
 - ~~Settings becomes a gear icon in the top bar.~~ Done in step 6a.
-- Cut/Copy/Paste and Undo/Redo currently appear on Keyboard, Shortcuts
-  and the quick-keys row (Send Text's row went in 5b). Pick one home for
-  each: Keyboard; Touchpad's row keeps only Copy and Paste (step 6b).
+- ~~Cut/Copy/Paste and Undo/Redo appear on Keyboard, Shortcuts and the
+  quick-keys row. Pick one home for each: Keyboard; Touchpad's row keeps
+  only Copy and Paste.~~ Done in step 6b (Shortcuts' starters in 6c).
 - **Shortcuts** (step 6c):
   - Replace the duplicate defaults (Copy, Paste, Cut, Undo, Select All,
     plus Lock screen and Show desktop, now on Controls → System) with

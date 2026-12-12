@@ -119,21 +119,22 @@ fun QuickKeysBar(
             QuickKeyChip("Esc") { sendKey(HidKeyCodes.KEY_ESCAPE) }
             QuickKeyChip("Tab") { sendKey(HidKeyCodes.KEY_TAB) }
             QuickKeyChip("⌫") { sendKey(HidKeyCodes.KEY_BACKSPACE) }
-            QuickKeyChip("Ctrl+A") { sendCombo.ctrl('a') }
-            // Keyboard-only swap: Ctrl+C moved down to the dedicated
-            // Cut/Copy/Paste row next to the D-pad, so this slot becomes
-            // Delete there. Touchpad (showDpad = false) has no such row to
-            // move it to, so it keeps the original Ctrl+C chip unchanged -
-            // this bar is shared between the two tabs and the request was
-            // Keyboard-only.
             if (showDpad) {
+                // Keyboard: the home of the editing keys (Round 6). Ctrl+C
+                // lives in the Cut/Copy/Paste row next to the D-pad, so this
+                // slot is Delete.
+                QuickKeyChip("Ctrl+A") { sendCombo.ctrl('a') }
                 QuickKeyChip("Delete") { sendKey(HidKeyCodes.KEY_DELETE) }
+                QuickKeyChip("Ctrl+V") { sendCombo.ctrl('v') }
+                QuickKeyChip("Undo") { sendCombo.ctrl('z') }
+                QuickKeyChip("Redo") { sendCombo.ctrl('y') } // Windows convention (Ctrl+Y); macOS/some Linux apps use Ctrl+Shift+Z instead
             } else {
+                // Touchpad keeps only Copy and Paste of the editing keys
+                // (Round 6): drag to select, then copy, is the touchpad's
+                // own use. Select all, Undo and Redo live on Keyboard.
                 QuickKeyChip("Ctrl+C") { sendCombo.ctrl('c') }
+                QuickKeyChip("Ctrl+V") { sendCombo.ctrl('v') }
             }
-            QuickKeyChip("Ctrl+V") { sendCombo.ctrl('v') }
-            QuickKeyChip("Undo") { sendCombo.ctrl('z') }
-            QuickKeyChip("Redo") { sendCombo.ctrl('y') } // Windows convention (Ctrl+Y); macOS/some Linux apps use Ctrl+Shift+Z instead
         }
         if (showDpad) {
             Row(

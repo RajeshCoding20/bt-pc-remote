@@ -46,8 +46,9 @@ Also read: `CLAUDE.md` (project rules), `TODO.md` (agreed plan),
     buttons one outlined style; one per row from 1.5x font.
 - **Round 6 (fewer tabs)** plan approved 2026-12-13 (decisions in
   TODO.md Round 6). 6a (5 tabs, Controls tab, Settings behind a gear) is
-  built and tested; commit/push when the user says "push". Next: 6b
-  (Touchpad quick keys keep only Copy/Paste of the editing keys), 6c
+  pushed (`83cf1f3`). 6b (Touchpad quick keys: Esc, Tab, ⌫, Ctrl+C,
+  Ctrl+V) is built and tested; commit/push when the user says "push".
+  Next: 6c
   (Shortcuts: new starter list, grid, long-press/pencil edit), 6d
   (haptics, keep screen on, theme).
 - **Never actually shut down, restart, hibernate, sign out or switch user

@@ -5,6 +5,21 @@ tracked in [TODO.md](TODO.md).
 
 ---
 
+## 2026-12-13: Round 6, step 6b: one home for the editing keys
+
+- **Keyboard is the home** of Select all, Cut, Copy, Paste, Undo and Redo.
+  Unchanged there.
+- **Touchpad's quick-keys row** is now Esc, Tab, ⌫, Ctrl+C and Ctrl+V. It
+  drops Ctrl+A, Undo and Redo, and keeps Copy and Paste because selecting
+  by dragging and then copying is what the touchpad is used for. The row
+  now fits on the screen without scrolling.
+- (Send Text's edit row went in 5b; the Shortcuts tab's Copy/Paste/Cut/
+  Undo/Select All starters are replaced in 6c.)
+- **Tested on the phone and PC:** the Touchpad row shows exactly those
+  five; a key logger on the PC got Escape, Tab, Ctrl+C and Ctrl+V from
+  them; the Keyboard tab's row and Undo/Redo/Cut/Copy/Paste buttons are
+  unchanged. 49 unit tests pass.
+
 ## 2026-12-13: Round 6, step 6a: fewer tabs
 
 - **8 tabs are now 5:** Touchpad, Keyboard, Send Text, Shortcuts and
