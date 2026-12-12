@@ -7,8 +7,6 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,11 +44,9 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -68,7 +64,7 @@ import com.btpcremote.hid.HidKeyCodes
 import com.btpcremote.hid.KeyStroke
 import com.btpcremote.hid.isUsable
 import com.btpcremote.ui.CapturePhoneVolumeKeys
-import kotlinx.coroutines.delay
+import com.btpcremote.ui.rememberRepeatOnHold
 
 /**
  * Media controls. Play/Pause, tracks, Stop and volume are USB HID Consumer
@@ -219,32 +215,9 @@ private fun media(usage: Byte) = HidBridge.pressConsumerControl(usage)
 
 private fun key(usageId: Byte) = HidBridge.typeKeystroke(KeyStroke(usageId, shift = false))
 
-/**
- * Hold to repeat: a tap sends [action] once (through onClick, so screen
- * readers work too); holding repeats it every [REPEAT_EVERY_MS] after
- * [REPEAT_AFTER_MS], plus the one on release, like holding a key. The
- * repeats only depend on the press state, so a press that gets cancelled
- * (finger slides off, the tab scrolls) just stops; it can't affect the next tap.
- */
-@Composable
-private fun rememberRepeatOnHold(action: () -> Unit): Pair<MutableInteractionSource, () -> Unit> {
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val currentAction by rememberUpdatedState(action)
-    LaunchedEffect(pressed) {
-        if (!pressed) return@LaunchedEffect
-        delay(REPEAT_AFTER_MS)
-        while (true) {
-            currentAction()
-            delay(REPEAT_EVERY_MS)
-        }
-    }
-    return interaction to { currentAction() }
-}
-
 @Composable
 private fun RowScope.RepeatOnHoldButton(icon: ImageVector, label: String, description: String, action: () -> Unit) {
-    val (interaction, onClick) = rememberRepeatOnHold(action)
+    val (interaction, onClick) = rememberRepeatOnHold(action = action)
     FilledTonalButton(
         onClick = onClick,
         interactionSource = interaction,
@@ -263,7 +236,7 @@ private fun RowScope.RepeatOnHoldButton(icon: ImageVector, label: String, descri
 
 @Composable
 private fun RepeatOnHoldIconButton(icon: ImageVector, description: String, action: () -> Unit) {
-    val (interaction, onClick) = rememberRepeatOnHold(action)
+    val (interaction, onClick) = rememberRepeatOnHold(action = action)
     FilledTonalIconButton(onClick = onClick, interactionSource = interaction, modifier = Modifier.size(56.dp)) {
         Icon(icon, contentDescription = description, modifier = Modifier.size(28.dp))
     }
@@ -314,5 +287,3 @@ private fun discRotation(): Float {
     return rotation
 }
 
-private const val REPEAT_AFTER_MS = 400L
-private const val REPEAT_EVERY_MS = 120L

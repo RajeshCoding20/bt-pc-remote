@@ -5,6 +5,29 @@ tracked in [TODO.md](TODO.md).
 
 ---
 
+## 2026-12-13: Round 7, step 7b: TalkBack and the touchpad
+
+- **Arrow buttons that move the pointer** (← ↑ ↓ → under the pad on the
+  Touchpad tab). A tap moves the cursor like 10 dp of finger travel (scaled
+  by Mouse speed); holding keeps it moving (every 30 ms after 0.4 s).
+  Shown when **Settings → Mouse & Jiggler → "Arrow buttons to move the
+  pointer"** is on (off by default), and always while TalkBack is on, since
+  TalkBack takes the pad's drag gestures. Follows TalkBack being switched
+  on or off live.
+- **The pad is one TalkBack item, "Touchpad":** double-tap left-clicks;
+  "Right-click on the PC" and "Double-click on the PC" are in TalkBack's
+  Actions menu. The Left Click / Right Click buttons already had clear
+  labels.
+- Media's hold-to-repeat moved to a shared `ui/RepeatOnHold.kt`, used by
+  the volume buttons and the arrow buttons (no change to Media).
+- **Tested on the phone:** the switch shows/hides the buttons; a tap moved
+  the PC cursor about 16-19 px, a 1.5 s hold about 670 px (read on the
+  PC). With the switch off: buttons shown while Google TalkBack was on
+  (screenshot), gone after it was turned off; a temporary log showed the
+  app seeing TalkBack on/off right away. Build clean, unit tests pass.
+  **Not verified:** what TalkBack speaks for the pad's actions and the
+  arrow buttons.
+
 ## 2026-12-13: Round 7, step 7a: screen-reader labels
 
 - **⌫ quick key** reads "Backspace" to TalkBack.

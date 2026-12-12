@@ -234,8 +234,9 @@ from screenshots (light/dark, dynamic colours on/off).
   (live region); section titles are headings; review all
   `contentDescription = null` icons.~~ Done in step 7a (TalkBack speech
   itself not yet heard; see CHANGELOG).
-- **7b scope:** the pad gets a label and Left/Right/Double click actions;
-  Move pointer mode as above.
+- ~~**7b scope:** the pad gets a label and Left/Right/Double click actions;
+  Move pointer mode as above.~~ Done in step 7b (TalkBack speech not yet
+  heard; see CHANGELOG).
 - **7c scope:** grey Undo/Redo, light-blue-on-light-blue buttons, the dark
   theme's error colour on Android 9–11 (#B00020 on dark, about 2.6:1).
 

@@ -42,6 +42,7 @@ fun SettingsScreen(
     onMouseSpeedChange: (Float) -> Unit,
     onScrollSpeedChange: (Float) -> Unit,
     onReverseScrollChange: (Boolean) -> Unit,
+    onPointerButtonsChange: (Boolean) -> Unit,
     onNavigationStyleChange: (NavigationStyle) -> Unit,
     onJigglerIntervalSecondsChange: (Int) -> Unit,
     onHapticsChange: (Boolean) -> Unit,
@@ -96,6 +97,12 @@ fun SettingsScreen(
             },
             checked = settings.reverseScroll,
             onCheckedChange = onReverseScrollChange
+        )
+        SwitchListItem(
+            title = "Arrow buttons to move the pointer",
+            description = "On the Touchpad tab, below the pad. They show anyway while TalkBack is on.",
+            checked = settings.pointerButtons,
+            onCheckedChange = onPointerButtonsChange
         )
         StepperListItem(
             title = "Jiggler interval",

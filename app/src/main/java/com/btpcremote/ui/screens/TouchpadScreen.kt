@@ -6,6 +6,7 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,14 +16,18 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.changedToDown
@@ -34,13 +39,17 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.btpcremote.hid.HidBridge
 import com.btpcremote.hid.MouseButtons
+import com.btpcremote.ui.rememberRepeatOnHold
+import com.btpcremote.ui.rememberTouchExplorationEnabled
 import com.btpcremote.ui.touch.MotionAccumulator
 import com.btpcremote.ui.touch.PointerSpeed
 import com.btpcremote.ui.touch.TouchpadGestures
+import kotlin.math.roundToInt
 
 /**
  * Cursor pad. One finger: drag to move, tap to left-click, hold still then
@@ -51,8 +60,13 @@ import com.btpcremote.ui.touch.TouchpadGestures
 fun TouchpadScreen(
     mouseSpeed: Float,
     scrollSpeed: Float,
-    reverseScroll: Boolean
+    reverseScroll: Boolean,
+    pointerButtons: Boolean
 ) {
+    // TalkBack takes the pad's drags for itself, so the arrow buttons show
+    // while it's on whatever the setting says.
+    val talkBackOn = rememberTouchExplorationEnabled()
+    val showPointerButtons = pointerButtons || talkBackOn
     // The Jiggler used to be the first row here; it's a keep-PC-awake
     // utility, not touchpad input, so it moved to the System tab.
     val haptic = LocalHapticFeedback.current
@@ -79,6 +93,19 @@ fun TouchpadScreen(
                         touchpadGestures(mouseSpeed, scrollSpeed, reverseScroll) {
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         }
+                    }
+                    // For TalkBack: double-tap left-clicks; right and double
+                    // click are in its Actions menu. Moving is the arrow
+                    // buttons' job.
+                    .clearAndSetSemantics {
+                        contentDescription = "Touchpad"
+                        onClick(label = "left-click on the PC") { click(MouseButtons.LEFT); true }
+                        customActions = listOf(
+                            CustomAccessibilityAction("Right-click on the PC") { click(MouseButtons.RIGHT); true },
+                            CustomAccessibilityAction("Double-click on the PC") {
+                                click(MouseButtons.LEFT); click(MouseButtons.LEFT); true
+                            }
+                        )
                     },
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally
@@ -95,6 +122,15 @@ fun TouchpadScreen(
             ScrollStrip(scrollSpeed = scrollSpeed, reverseScroll = reverseScroll)
         }
 
+        if (showPointerButtons) {
+            PointerButtons(
+                mouseSpeed = mouseSpeed,
+                modifier = Modifier
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 8.dp)
+            )
+        }
+
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -104,22 +140,56 @@ fun TouchpadScreen(
         ) {
             Button(
                 modifier = Modifier.weight(1f),
-                onClick = {
-                    HidBridge.sendMouseReport(MouseButtons.LEFT, 0, 0, 0)
-                    HidBridge.sendMouseReport(0, 0, 0, 0)
-                }
+                onClick = { click(MouseButtons.LEFT) }
             ) { Text("Left Click") }
 
             Button(
                 modifier = Modifier.weight(1f),
-                onClick = {
-                    HidBridge.sendMouseReport(MouseButtons.RIGHT, 0, 0, 0)
-                    HidBridge.sendMouseReport(0, 0, 0, 0)
-                }
+                onClick = { click(MouseButtons.RIGHT) }
             ) { Text("Right Click") }
         }
     }
 }
+
+private fun click(button: Byte) {
+    HidBridge.sendMouseReport(button, 0, 0, 0)
+    HidBridge.sendMouseReport(0, 0, 0, 0)
+}
+
+/**
+ * Left/Up/Down/Right buttons that step the PC's cursor: a tap moves it
+ * [POINTER_STEP_DP] (scaled by Mouse speed, like a finger moving that far
+ * on the pad), holding keeps it moving. For TalkBack users, who can't drag
+ * on the pad, and anyone who wants fine steps (Settings switch).
+ */
+@Composable
+private fun PointerButtons(mouseSpeed: Float, modifier: Modifier = Modifier) {
+    val step = (POINTER_STEP_DP * PointerSpeed.COUNTS_PER_DP * mouseSpeed).roundToInt().coerceIn(1, 127)
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        PointerButton(Icons.Filled.KeyboardArrowLeft, "Move pointer left") { move(-step, 0) }
+        PointerButton(Icons.Filled.KeyboardArrowUp, "Move pointer up") { move(0, -step) }
+        PointerButton(Icons.Filled.KeyboardArrowDown, "Move pointer down") { move(0, step) }
+        PointerButton(Icons.Filled.KeyboardArrowRight, "Move pointer right") { move(step, 0) }
+    }
+}
+
+@Composable
+private fun RowScope.PointerButton(icon: ImageVector, description: String, action: () -> Unit) {
+    val (interaction, onClick) = rememberRepeatOnHold(everyMs = POINTER_REPEAT_MS, action = action)
+    FilledTonalIconButton(
+        onClick = onClick,
+        interactionSource = interaction,
+        shape = RoundedCornerShape(14.dp),
+        modifier = Modifier
+            .weight(1f)
+            .height(56.dp)
+    ) { Icon(icon, contentDescription = description) }
+}
+
+private fun move(dx: Int, dy: Int) = HidBridge.sendMouseReport(0, dx.toByte(), dy.toByte(), 0)
 
 /**
  * Narrow strip along the right edge of the touchpad surface, dedicated to
@@ -268,6 +338,12 @@ private fun wheelSteps(fingerDy: Float, scrollSpeed: Float, reverse: Boolean): F
 
 /** Hold this long without moving to drag or right-click (the user chose 0.4 s; fixed, not the system long-press time, so it's the same on every phone). */
 private const val HOLD_MILLIS = 400L
+
+/** How far one arrow-button press moves the cursor, as finger travel on the pad. */
+private const val POINTER_STEP_DP = 10f
+
+/** Repeat rate while an arrow button is held (about 33 steps a second). */
+private const val POINTER_REPEAT_MS = 30L
 
 /** Wheel notches per TalkBack scroll action (about 9 lines in Windows' default 3 lines per notch). */
 private const val ACCESSIBILITY_SCROLL_STEPS: Byte = 3

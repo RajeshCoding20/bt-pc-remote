@@ -260,6 +260,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { settingsRepository.setReverseScroll(enabled) }
     }
 
+    fun setPointerButtons(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setPointerButtons(enabled) }
+    }
+
     fun setKeyboardLayout(id: String) {
         PcKeyboard.setLayout(id) // right away, before the setting round-trips through DataStore
         viewModelScope.launch { settingsRepository.setKeyboardLayout(id) }

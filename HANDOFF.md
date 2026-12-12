@@ -56,7 +56,7 @@ Also read: `CLAUDE.md` (project rules), `TODO.md` (agreed plan),
   That finishes Round 6.
 - **Round 7 (accessibility)** plan approved 2026-12-13 (decisions in
   TODO.md Round 7): 7a labels, 7b TalkBack and touchpad (Move pointer
-  mode), 7c contrast, 7d largest font. 7a is pushed; 7b is next.
+  mode), 7c contrast, 7d largest font. 7a and 7b are pushed; 7c (contrast, measured from screenshots) is next.
   The test phone's settings before 6c's swap are backed up at
   C:\Users\mahes\AppData\Local\Temp\claude\s\267736513333\scratchpad\backup_app_settings.preferences_pb
   (scratchpad; may be cleared).
@@ -137,6 +137,13 @@ presses() { $A logcat -d -v time -s BluetoothHidManager | grep "sendKeyboardRepo
   opens its tutorial. Afterwards restore with
   `settings delete secure enabled_accessibility_services` and
   `accessibility_enabled 0` (both were unset/0 on the test phone).
+  Each time Google TalkBack starts it asks "Allow Android Accessibility
+  Suite to send you notifications?" (set to Don't allow on 2026-12-13,
+  but a single Don't allow still lets it ask again). The prompt covers
+  the app and Back doesn't close it: run
+  `am force-stop com.google.android.permissioncontroller; sleep 0.4;
+  screencap -p ...` in one `adb shell` call to catch the app before it
+  comes back. Take one dump per check; a second dump may see the prompt.
 - **adb can't do two touches at once** (e.g. hold the pad and tap a tab):
   an `input tap` during an `input swipe` just ends the swipe.
 

@@ -24,6 +24,12 @@ data class AppSettings(
      */
     val reverseScroll: Boolean = false,
     /**
+     * Arrow buttons on the Touchpad tab that step the cursor (Round 7).
+     * Off by default; they show anyway while TalkBack is on, since TalkBack
+     * takes over the pad's drag gestures.
+     */
+    val pointerButtons: Boolean = false,
+    /**
      * Whether the HID foreground service should be running at all. Defaults to
      * true so existing behavior (auto-start on app open) is unchanged, but lets
      * the user explicitly release the phone's single system-wide HID Device
@@ -121,6 +127,7 @@ class SettingsRepository(private val context: Context) {
         val BATTERY_HINT_DISMISSED = booleanPreferencesKey("battery_hint_dismissed")
         val KEYBOARD_LAYOUT = stringPreferencesKey("keyboard_layout")
         val REVERSE_SCROLL = booleanPreferencesKey("reverse_scroll")
+        val POINTER_BUTTONS = booleanPreferencesKey("pointer_buttons")
         val HAPTICS_ENABLED = booleanPreferencesKey("haptics_enabled")
         val KEEP_SCREEN_ON = stringPreferencesKey("keep_screen_on")
         val THEME_MODE = stringPreferencesKey("theme_mode")
@@ -131,6 +138,7 @@ class SettingsRepository(private val context: Context) {
             mouseSpeed = prefs[Keys.MOUSE_SPEED] ?: 1.0f,
             scrollSpeed = prefs[Keys.SCROLL_SPEED] ?: 1.0f,
             reverseScroll = prefs[Keys.REVERSE_SCROLL] ?: false,
+            pointerButtons = prefs[Keys.POINTER_BUTTONS] ?: false,
             remoteEnabled = prefs[Keys.REMOTE_ENABLED] ?: true,
             customShortcuts = decodeShortcuts(prefs[Keys.CUSTOM_SHORTCUTS] ?: ""),
             shortcutsSeeded = prefs[Keys.SHORTCUTS_SEEDED] ?: false,
@@ -255,6 +263,10 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setReverseScroll(enabled: Boolean) {
         context.dataStore.edit { it[Keys.REVERSE_SCROLL] = enabled }
+    }
+
+    suspend fun setPointerButtons(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.POINTER_BUTTONS] = enabled }
     }
 
     suspend fun setKeyboardLayout(id: String) {
