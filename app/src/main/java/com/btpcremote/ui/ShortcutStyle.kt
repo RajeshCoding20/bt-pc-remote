@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.btpcremote.data.ShortcutColor
 import com.btpcremote.data.ShortcutIcon
+import com.btpcremote.ui.theme.contrastRatio
 
 /**
  * Maps the plain data-layer [ShortcutIcon]/[ShortcutColor] enums to actual
@@ -71,6 +72,15 @@ fun ShortcutColor.toComposeColor(): Color = when (this) {
     ShortcutColor.BLUE -> Color(0xFF1E88E5)
     ShortcutColor.PURPLE -> Color(0xFF8E24AA)
     ShortcutColor.PINK -> Color(0xFFD81B60)
+}
+
+/**
+ * The icon colour on this swatch: white, or black where white would be
+ * under 3:1 (orange and yellow; Round 7).
+ */
+fun ShortcutColor.iconTint(): Color {
+    val swatch = toComposeColor()
+    return if (contrastRatio(Color.White, swatch) >= 3f) Color.White else Color.Black
 }
 
 /** All icon choices offered in the shortcut edit dialog's icon picker, in a fixed, stable order. */

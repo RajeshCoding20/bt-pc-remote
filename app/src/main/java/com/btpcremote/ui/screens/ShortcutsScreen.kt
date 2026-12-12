@@ -49,6 +49,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import com.btpcremote.ui.iconTint
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -300,7 +301,7 @@ private fun ShortcutTile(
                     .background(shortcut.color.toComposeColor()),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(shortcut.icon.toImageVector(), contentDescription = null, tint = Color.White)
+                Icon(shortcut.icon.toImageVector(), contentDescription = null, tint = shortcut.color.iconTint())
             }
             Text(
                 shortcut.label,

@@ -466,7 +466,7 @@ private fun SketchRow(icon: androidx.compose.ui.graphics.vector.ImageVector, lab
     Surface(
         color = if (highlighted) Color(0xFF3A3A3A) else Color.Transparent,
         contentColor = if (highlighted) Color.White else Color(0xFF9E9E9E),
-        border = if (highlighted) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
+        border = if (highlighted) BorderStroke(2.dp, SKETCH_ACCENT) else null,
         shape = RoundedCornerShape(8.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -476,7 +476,7 @@ private fun SketchRow(icon: androidx.compose.ui.graphics.vector.ImageVector, lab
             if (highlighted) {
                 Text(
                     "← pick this",
-                    color = MaterialTheme.colorScheme.primary,
+                    color = SKETCH_ACCENT,
                     style = MaterialTheme.typography.labelLarge,
                     modifier = Modifier.semantics { contentDescription = "pick this one" }
                 )
@@ -641,3 +641,10 @@ private const val DISCOVERABLE_SECONDS = 120
 private const val AUTO_CONNECT_AFTER_MS = 8_000L
 private const val BOND_POLL_MS = 1_000L
 private const val SHOW_CONNECT_BUTTON_AFTER_MS = 7_000L
+
+/**
+ * Accent in the dark Windows sketch, like Windows' own dark-mode accent.
+ * Fixed rather than the theme's primary: the light theme's dark blue was
+ * 2.3:1 on the sketch's dark grey; this is 6.3:1 (Round 7).
+ */
+private val SKETCH_ACCENT = Color(0xFF60CDFF)

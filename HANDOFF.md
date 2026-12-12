@@ -56,7 +56,11 @@ Also read: `CLAUDE.md` (project rules), `TODO.md` (agreed plan),
   That finishes Round 6.
 - **Round 7 (accessibility)** plan approved 2026-12-13 (decisions in
   TODO.md Round 7): 7a labels, 7b TalkBack and touchpad (Move pointer
-  mode), 7c contrast, 7d largest font. 7a and 7b are pushed; 7c (contrast, measured from screenshots) is next.
+  mode), 7c contrast, 7d largest font. 7a, 7b and 7c are pushed; 7d (largest font size) is next.
+  Contrast check method (7c): screenshot + uiautomator dump per screen,
+  a script compares each labelled node's text/icon colour to its
+  background (scratchpad `contrast.py`; re-create if cleared). Thin
+  icons can read low from edge pixels; check the darkest pixels.
   The test phone's settings before 6c's swap are backed up at
   C:\Users\mahes\AppData\Local\Temp\claude\s\267736513333\scratchpad\backup_app_settings.preferences_pb
   (scratchpad; may be cleared).

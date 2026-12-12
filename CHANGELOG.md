@@ -5,6 +5,36 @@ tracked in [TODO.md](TODO.md).
 
 ---
 
+## 2026-12-13: Round 7, step 7c: contrast
+
+- **Measured from screenshots** (no Accessibility Scanner): every labelled
+  item on every tab, Controls section, Settings and Devices, in dark and
+  light theme; a script compares each item's text/icon colour with what's
+  behind it (text 4.5:1, icons 3:1).
+- **Dark theme already passed** everywhere (351 items).
+- **Light theme: Material You blue too light.** The test Samsung's palette
+  gives primary #387AFF: 3.67:1 on the background, white on it 3.80:1
+  (tab labels, section titles, text buttons, Left/Right Click, Next...,
+  81 items). Now any accent role (primary, secondary, tertiary, error)
+  under 4.5:1 against the background or its "on" colour is darkened (light
+  theme) or lightened (dark theme) just enough, keeping its hue
+  (`ui/theme/Contrast.kt`). On the test phone: #2F69DE, 4.72:1, white on
+  it 4.89:1. Roles that pass are unchanged.
+- The same check covers the built-in colours used on Android 9-11, so the
+  dark theme's error red (#B00020, about 2.6:1) gets lightened.
+- **Shortcut tiles:** the icon on orange and yellow swatches is black (white
+  was 2.4:1 and 2.0:1); other colours keep white icons.
+- **Pairing wizard sketch:** "← pick this" and its border use a fixed light
+  blue (6.3:1 on the dark sketch); the light theme's primary was 2.3:1.
+- Undo/Redo keys: 7.2:1 (fine since Round 5). The scroll strip's chevrons
+  measured low only from edge pixels; their real colour is 6.6:1.
+- **Tested on the phone:** light theme re-measured after the fix, all pass;
+  dark spot-checked (61 items), unchanged; Emoji tile icon black on yellow;
+  theme left on System. 63 unit tests pass (6 new). **Not checked:**
+  dialogs, the Send Text options sheet, onboarding, the wizard on screen
+  (by calculation only), other phones' palettes, Android 9-11 on an
+  emulator (unit test only).
+
 ## 2026-12-13: Round 7, step 7b: TalkBack and the touchpad
 
 - **Arrow buttons that move the pointer** (← ↑ ↓ → under the pad on the

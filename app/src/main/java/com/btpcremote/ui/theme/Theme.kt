@@ -35,7 +35,7 @@ fun BtPcRemoteTheme(
         }
         darkTheme -> DarkColors
         else -> LightColors
-    }
+    }.withReadableAccents(dark = darkTheme)
 
     MaterialTheme(
         colorScheme = colorScheme,

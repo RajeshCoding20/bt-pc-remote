@@ -237,8 +237,8 @@ from screenshots (light/dark, dynamic colours on/off).
 - ~~**7b scope:** the pad gets a label and Left/Right/Double click actions;
   Move pointer mode as above.~~ Done in step 7b (TalkBack speech not yet
   heard; see CHANGELOG).
-- **7c scope:** grey Undo/Redo, light-blue-on-light-blue buttons, the dark
-  theme's error colour on Android 9–11 (#B00020 on dark, about 2.6:1).
+- ~~**7c scope:** grey Undo/Redo, light-blue-on-light-blue buttons, the dark
+  theme's error colour on Android 9–11 (#B00020 on dark, about 2.6:1).~~ Done in step 7c (see CHANGELOG).
 
 - **Screen-reader labels.** There are 8 places with
   `contentDescription = null` (AppScreen, Shortcuts, System, Settings,
@@ -250,8 +250,8 @@ from screenshots (light/dark, dynamic colours on/off).
 - ~~**Color-only meaning.**~~ Restart vs Shutdown differed only by red vs
   pink; since step 5e all session and power buttons share one style and
   differ by icon and text. The status chip already has text, so it is OK.
-- **Contrast.** Run Accessibility Scanner on the grey Undo/Redo keys and
-  the light-blue-on-light-blue buttons (target 4.5:1).
+- ~~**Contrast.** Run Accessibility Scanner on the grey Undo/Redo keys and
+  the light-blue-on-light-blue buttons (target 4.5:1).~~ Done in step 7c.
 - **Largest font size.** Every button at least 48 dp, labels wrap instead
   of clipping. Fixes the deferred "Overwrite" mid-word break and the
   "Right Click" truncation.
