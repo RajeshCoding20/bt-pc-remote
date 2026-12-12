@@ -56,7 +56,15 @@ Also read: `CLAUDE.md` (project rules), `TODO.md` (agreed plan),
   That finishes Round 6.
 - **Round 7 (accessibility)** plan approved 2026-12-13 (decisions in
   TODO.md Round 7): 7a labels, 7b TalkBack and touchpad (Move pointer
-  mode), 7c contrast, 7d largest font. 7a, 7b and 7c are pushed; 7d (largest font size) is next.
+  mode), 7c contrast, 7d largest font. 7a-7d are done, so Round 7 is finished; Round 8 (release prep) is
+  next. Still open from Round 7: listening to TalkBack speak (7a/7b).
+  Large-font check method (7d): `settings put system font_scale 2.0`
+  plus `wm density 540` (the largest Display size here: keeps the
+  screen 320dp wide), then a dump per screen and a script that lists
+  clickable nodes under 48dp (scratchpad `small.py`; items cut by a
+  scroll edge show up too, ignore those). Restore with font_scale 1.0
+  and `wm density reset`. Swipe the tab row from x=850, not near the
+  edge: an edge swipe is Back and leaves the app.
   Contrast check method (7c): screenshot + uiautomator dump per screen,
   a script compares each labelled node's text/icon colour to its
   background (scratchpad `contrast.py`; re-create if cleared). Thin

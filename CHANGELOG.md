@@ -5,6 +5,43 @@ tracked in [TODO.md](TODO.md).
 
 ---
 
+## 2026-12-13: Round 7, step 7d: largest font size
+
+Checked every tab, Controls section, Settings, Devices and the Send Text
+options at font size 2.0 plus the largest Display size (density 540, a
+320dp-wide screen), then again at normal size. From font size 1.3 up
+(`ui/LargeFont.kt`, shared by all screens):
+
+- **Top bar:** the "Connected" chip took half the bar and cut the title
+  to "BT ..." (and "Settings" to "Set..."). At large font it shows a
+  Bluetooth icon in the state's colour instead (different icon per
+  state; TalkBack still reads the words; disconnected tabs also say it in
+  their "Not connected" bar). The chip is now a real 48dp target at every
+  size (it was about 44x40dp). The app name still ends "BT PC Re..." at
+  2.0x with the largest Display size; screen titles fit.
+- **Shortcuts:** the title split as "Short / cuts"; Edit mode now drops to
+  its own line.
+- **Controls:** "Pres..." / "Syst...": the segmented bar becomes three
+  chips that wrap.
+- **Media:** "Vol −" / "Vol +" lost their − and +; the label now wraps.
+- **Present:** "Start slideshow" broke mid-word; the two start buttons
+  and Black / White / End go one per line. The pad hint is centred.
+- **Touchpad:** "Right Click" was cut to "Right"; the click buttons grow
+  taller and wrap. The hint on the pad ran off the bottom; only its first
+  line shows at large font.
+- **Send Text options and Settings choices** (Erase mode, Keep screen on,
+  Theme, Navigation style...): "Over / write" and "Erase to e..." are gone;
+  each option is its own radio row at large font.
+- **Keyboard:** on a 320dp-wide screen Home / End / Page / Undo / Redo
+  shrank to about 39dp wide; they move under the arrow pad when there's
+  no room beside it (any font size). F-key and quick-key chips grow
+  taller instead of clipping.
+- Measured: every fully visible button is at least 48 dp on all screens
+  checked. Not checked: dialogs (shortcut editor, connection help), the
+  pairing wizard, onboarding, landscape, Menu navigation style, TalkBack
+  with large font.
+- Phone restored to font size 1.0 and its normal Display size.
+
 ## 2026-12-13: Round 7, step 7c: contrast
 
 - **Measured from screenshots** (no Accessibility Scanner): every labelled

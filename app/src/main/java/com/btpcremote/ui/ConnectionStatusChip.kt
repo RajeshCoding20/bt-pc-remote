@@ -13,12 +13,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bluetooth
+import androidx.compose.material.icons.filled.BluetoothConnected
+import androidx.compose.material.icons.filled.BluetoothDisabled
+import androidx.compose.material.icons.filled.BluetoothSearching
 import androidx.compose.material.icons.filled.Computer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -31,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
@@ -131,29 +137,48 @@ fun ConnectionStatusChip(
     }
     Row(
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
         modifier = Modifier
             .padding(end = 4.dp)
+            // A real 48dp target (it was ~40dp tall).
+            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
             .clip(RoundedCornerShape(50))
             .clickable(onClickLabel = actionLabel, role = Role.Button, onClick = onClick)
             // TalkBack reads the new label when the connection changes.
             .semantics { liveRegion = LiveRegionMode.Polite }
             .padding(horizontal = 10.dp, vertical = 8.dp)
     ) {
-        Box(
-            modifier = Modifier
-                .size(10.dp)
-                .background(color, CircleShape)
-        )
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier
-                .padding(start = 6.dp)
-                .widthIn(max = 200.dp)
-        )
+        if (isLargeFont()) {
+            // At large font sizes the words took half the top bar and cut
+            // the title to "BT ...". A Bluetooth icon in the state's colour
+            // instead, its shape differing per state; TalkBack still reads
+            // the words. Not-connected tabs also say it in words in their
+            // "Not connected" bar.
+            Icon(statusIcon(state), contentDescription = label, tint = color)
+        } else {
+            Box(
+                modifier = Modifier
+                    .size(10.dp)
+                    .background(color, CircleShape)
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .padding(start = 6.dp)
+                    .widthIn(max = 200.dp)
+            )
+        }
     }
+}
+
+private fun statusIcon(state: ConnectionState): ImageVector = when (state) {
+    is ConnectionState.Connected -> Icons.Filled.BluetoothConnected
+    is ConnectionState.Connecting, is ConnectionState.Reconnecting -> Icons.Filled.BluetoothSearching
+    is ConnectionState.Error -> Icons.Filled.BluetoothDisabled
+    else -> Icons.Filled.Bluetooth
 }
 
 /** Explains the errors no button can fix. */

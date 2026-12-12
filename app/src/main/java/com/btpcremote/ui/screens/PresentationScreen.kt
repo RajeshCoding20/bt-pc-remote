@@ -7,6 +7,8 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -59,6 +61,7 @@ import com.btpcremote.hid.HidKeyCodes
 import com.btpcremote.hid.KeyStroke
 import com.btpcremote.hid.isUsable
 import com.btpcremote.ui.CapturePhoneVolumeKeys
+import com.btpcremote.ui.isLargeFont
 import com.btpcremote.ui.touch.MotionAccumulator
 import com.btpcremote.ui.touch.PointerSpeed
 import kotlinx.coroutines.delay
@@ -79,6 +82,7 @@ import kotlinx.coroutines.delay
  *   other shortcuts (left-align, select all), so it's off by default.
  * - The phone's screen stays on while this tab is open.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PresentationScreen(
     mouseSpeed: Float,
@@ -106,7 +110,14 @@ fun PresentationScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        // One per line at large font sizes: side by side, "slideshow"
+        // broke mid-word.
+        val large = isLargeFont()
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            maxItemsInEachRow = if (large) 1 else 2
+        ) {
             OutlinedButton(
                 modifier = Modifier.weight(1f),
                 onClick = {
@@ -146,7 +157,11 @@ fun PresentationScreen(
             }
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            maxItemsInEachRow = if (large) 1 else 3
+        ) {
             OutlinedButton(modifier = Modifier.weight(1f), contentPadding = SMALL_BUTTON_PADDING, onClick = { combo(0, HidKeyCodes.letter('b' - 'a')) }) {
                 Text("Black (B)", textAlign = TextAlign.Center)
             }
@@ -331,7 +346,10 @@ private fun PointerPad(mouseSpeed: Float, laser: Boolean, modifier: Modifier = M
         Text(
             if (laser) "Drag to move the laser pointer" else "Drag to move the pointer",
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            // Centred and off the pad's edge when it wraps at large font sizes.
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(horizontal = 12.dp)
         )
     }
 }

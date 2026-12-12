@@ -252,9 +252,10 @@ from screenshots (light/dark, dynamic colours on/off).
   differ by icon and text. The status chip already has text, so it is OK.
 - ~~**Contrast.** Run Accessibility Scanner on the grey Undo/Redo keys and
   the light-blue-on-light-blue buttons (target 4.5:1).~~ Done in step 7c.
-- **Largest font size.** Every button at least 48 dp, labels wrap instead
+- ~~**Largest font size.** Every button at least 48 dp, labels wrap instead
   of clipping. Fixes the deferred "Overwrite" mid-word break and the
-  "Right Click" truncation.
+  "Right Click" truncation.~~ Done in step 7d (see CHANGELOG). Round 7
+  is finished apart from hearing TalkBack speak (7a/7b).
 
 ## Round 8: Release prep
 

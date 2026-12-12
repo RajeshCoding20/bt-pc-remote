@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import com.btpcremote.hid.ConnectionState
 import com.btpcremote.hid.ErrorKind
 import com.btpcremote.ui.screens.DevicesScreen
@@ -379,7 +378,7 @@ fun AppScreen(viewModel: AppViewModel = viewModel()) {
                         // ~385dp. Compact labels (labelMedium, little
                         // padding) fit "Send Text" / "Shortcuts" in ~77dp. At
                         // large font sizes they can't fit, so it scrolls.
-                        if (LocalDensity.current.fontScale < LARGE_FONT_SCALE) {
+                        if (!isLargeFont()) {
                             TabRow(selectedTabIndex = selectedTabIndex) {
                                 tabs.forEachIndexed { index, destination ->
                                     Tab(
@@ -631,9 +630,6 @@ const val DEVICES_ROUTE = "devices"
 
 /** The pairing wizard, opened from Devices. */
 const val PAIR_ROUTE = "pair"
-
-/** From this font scale the tab row scrolls instead of sharing the width (see the tab row). */
-private const val LARGE_FONT_SCALE = 1.3f
 
 /** Settings: a full screen behind the top bar's gear since Round 6, not a tab. */
 const val SETTINGS_ROUTE = "settings"

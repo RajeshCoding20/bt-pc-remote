@@ -5,12 +5,15 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -44,6 +47,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.btpcremote.hid.HidBridge
 import com.btpcremote.hid.MouseButtons
+import com.btpcremote.ui.isLargeFont
 import com.btpcremote.ui.rememberRepeatOnHold
 import com.btpcremote.ui.rememberTouchExplorationEnabled
 import com.btpcremote.ui.touch.MotionAccumulator
@@ -66,6 +70,7 @@ fun TouchpadScreen(
     // TalkBack takes the pad's drags for itself, so the arrow buttons show
     // while it's on whatever the setting says.
     val talkBackOn = rememberTouchExplorationEnabled()
+    val largeFont = isLargeFont()
     val showPointerButtons = pointerButtons || talkBackOn
     // The Jiggler used to be the first row here; it's a keep-PC-awake
     // utility, not touchpad input, so it moved to the System tab.
@@ -110,8 +115,11 @@ fun TouchpadScreen(
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                // At large font sizes the full hint ran off the bottom of the
+                // pad mid-sentence; just the first line there.
                 Text(
-                    "Drag to move  •  Tap to click\n" +
+                    if (largeFont) "Drag to move  •  Tap to click"
+                    else "Drag to move  •  Tap to click\n" +
                         "Two fingers: scroll, or tap to right-click\n" +
                         "Hold, then drag to drag  •  Hold and lift to right-click",
                     textAlign = TextAlign.Center,
@@ -131,25 +139,31 @@ fun TouchpadScreen(
             )
         }
 
+        // At least 56dp tall, taller when a label wraps at large font
+        // sizes ("Right" over "Click" instead of cut to "Right").
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
-                .height(56.dp),
+                .height(IntrinsicSize.Min),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Button(
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).heightIn(min = 56.dp).fillMaxHeight(),
+                contentPadding = CLICK_BUTTON_PADDING,
                 onClick = { click(MouseButtons.LEFT) }
-            ) { Text("Left Click") }
+            ) { Text("Left Click", textAlign = TextAlign.Center) }
 
             Button(
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).heightIn(min = 56.dp).fillMaxHeight(),
+                contentPadding = CLICK_BUTTON_PADDING,
                 onClick = { click(MouseButtons.RIGHT) }
-            ) { Text("Right Click") }
+            ) { Text("Right Click", textAlign = TextAlign.Center) }
         }
     }
 }
+
+private val CLICK_BUTTON_PADDING = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
 
 private fun click(button: Byte) {
     HidBridge.sendMouseReport(button, 0, 0, 0)

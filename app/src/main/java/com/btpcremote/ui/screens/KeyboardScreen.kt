@@ -421,7 +421,7 @@ private fun FunctionKeyRow(onKey: (Byte) -> Unit, onStart: () -> Unit) {
                 onStart()
             },
             label = { Text("Start (Win)", style = MaterialTheme.typography.bodyLarge) },
-            modifier = Modifier.height(40.dp)
+            modifier = Modifier.heightIn(min = 40.dp)
         )
         for (n in 1..12) {
             AssistChip(
@@ -430,7 +430,7 @@ private fun FunctionKeyRow(onKey: (Byte) -> Unit, onStart: () -> Unit) {
                     onKey((HidKeyCodes.KEY_F1 + (n - 1)).toByte())
                 },
                 label = { Text("F$n", style = MaterialTheme.typography.bodyLarge) },
-                modifier = Modifier.height(40.dp)
+                modifier = Modifier.heightIn(min = 40.dp)
             )
         }
     }

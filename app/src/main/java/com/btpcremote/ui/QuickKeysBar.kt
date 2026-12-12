@@ -6,12 +6,14 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -140,33 +142,54 @@ fun QuickKeysBar(
             }
         }
         if (showDpad) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = contentPadding, vertical = 6.dp)
-                    // Forces both children to the height of whichever is
-                    // tallest, instead of trusting that D-pad's 3 rows and
-                    // NavKeyGrid's 3 rows measure out pixel-identical on
-                    // every device/font-scale - fillMaxHeight below then
-                    // actually stretches the shorter one to match, so a
-                    // mismatch can't leave a dead gap under either cluster.
-                    .height(IntrinsicSize.Max),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                // D-pad stays its small fixed cross shape (no weight - its
-                // own intrinsic width). NavKeyGrid gets weight(1f) so it
-                // claims the rest of this now-fillMaxWidth row instead of
-                // shrink-wrapping to its buttons and leaving the remainder
-                // as empty background on the right.
-                DPad(sendKey, modifier = Modifier.fillMaxHeight())
-                NavKeyGrid(
-                    sendKey = sendKey,
-                    modifier = Modifier.weight(1f).fillMaxHeight(),
-                    onUndo = onUndo,
-                    undoEnabled = undoEnabled,
-                    onRedo = onRedo,
-                    redoEnabled = redoEnabled
-                )
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val navGrid: @Composable (Modifier) -> Unit = { gridModifier ->
+                    NavKeyGrid(
+                        sendKey = sendKey,
+                        modifier = gridModifier,
+                        onUndo = onUndo,
+                        undoEnabled = undoEnabled,
+                        onRedo = onRedo,
+                        redoEnabled = redoEnabled
+                    )
+                }
+                // On a narrow screen (the largest Display size leaves 320dp)
+                // the nav keys beside the D-pad shrank to ~39dp wide: they
+                // go under it there instead.
+                if (maxWidth - contentPadding * 2 < DPAD_WIDTH + NAV_GRID_MIN_WIDTH + 10.dp) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = contentPadding, vertical = 6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        DPad(sendKey)
+                        navGrid(Modifier.fillMaxWidth())
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = contentPadding, vertical = 6.dp)
+                            // Forces both children to the height of whichever is
+                            // tallest, instead of trusting that D-pad's 3 rows and
+                            // NavKeyGrid's 3 rows measure out pixel-identical on
+                            // every device/font-scale - fillMaxHeight below then
+                            // actually stretches the shorter one to match, so a
+                            // mismatch can't leave a dead gap under either cluster.
+                            .height(IntrinsicSize.Max),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        // D-pad stays its small fixed cross shape (no weight - its
+                        // own intrinsic width). NavKeyGrid gets weight(1f) so it
+                        // claims the rest of this now-fillMaxWidth row instead of
+                        // shrink-wrapping to its buttons and leaving the remainder
+                        // as empty background on the right.
+                        DPad(sendKey, modifier = Modifier.fillMaxHeight())
+                        navGrid(Modifier.weight(1f).fillMaxHeight())
+                    }
+                }
             }
             // Same combined width as the row above (fillMaxWidth, same
             // horizontal padding) - ClipboardKeyRow stretches its own three
@@ -198,7 +221,7 @@ private fun QuickKeyChip(label: String, description: String? = null, onClick: ()
                 modifier = if (description != null) Modifier.clearAndSetSemantics { contentDescription = description } else Modifier
             )
         },
-        modifier = Modifier.height(40.dp) // a bit taller than AssistChip's default ~32dp - easier to hit while typing
+        modifier = Modifier.heightIn(min = 40.dp) // a bit taller than AssistChip's default ~32dp - easier to hit while typing
     )
 }
 
@@ -218,6 +241,12 @@ private fun QuickKeyChip(label: String, description: String? = null, onClick: ()
  * cluster's one "confirm" action, the same way a remote control's OK button
  * is usually the odd one out in its D-pad.
  */
+/** DPad's width: three 48dp buttons, two 6dp gaps, 10dp padding each side. */
+private val DPAD_WIDTH = 176.dp
+
+/** NavKeyGrid's narrowest with 48dp buttons: two, a 6dp gap, 10dp padding each side. */
+private val NAV_GRID_MIN_WIDTH = 122.dp
+
 @Composable
 private fun DPad(sendKey: (Byte) -> Unit, modifier: Modifier = Modifier) {
     val buttonSize = 48.dp

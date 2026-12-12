@@ -10,6 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -224,12 +225,14 @@ private fun RowScope.RepeatOnHoldButton(icon: ImageVector, label: String, descri
         modifier = Modifier
             .weight(1f)
             .heightIn(min = 72.dp)
-            .semantics { contentDescription = description }
+            .semantics { contentDescription = description },
+        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
     ) {
-        // Icon above the word, so the word still fits at the largest font sizes.
+        // Icon above the word. At the largest font sizes the label wraps
+        // ("Vol" over "−") rather than losing its − / + off the edge.
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(icon, contentDescription = null, modifier = Modifier.size(28.dp))
-            Text(label, style = MaterialTheme.typography.titleMedium, maxLines = 1, softWrap = false)
+            Text(label, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
         }
     }
 }

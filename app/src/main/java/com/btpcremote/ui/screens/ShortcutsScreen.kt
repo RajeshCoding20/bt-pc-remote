@@ -5,6 +5,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -127,7 +129,7 @@ private fun comboLabel(s: CustomShortcut): String {
  * every tile, and a tap there edits too. "Add" is a floating button, so it's
  * always on screen however long the list gets.
  */
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun ShortcutsScreen(
     shortcuts: List<CustomShortcut>,
@@ -153,17 +155,23 @@ fun ShortcutsScreen(
                 .padding(top = 16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Row(
+            // FlowRow: at the largest font sizes Edit mode drops to its own
+            // line instead of squeezing the title into "Short / cuts".
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text("Shortcuts", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f).semantics { heading() })
+                Text(
+                    "Shortcuts",
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.align(Alignment.CenterVertically).semantics { heading() }
+                )
                 // The whole row flips the switch, the words too (Round 7).
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier
+                        .align(Alignment.CenterVertically)
                         .clip(MaterialTheme.shapes.small)
                         .toggleable(value = editMode, role = Role.Switch, onValueChange = { editMode = it })
                         .padding(start = 8.dp)
