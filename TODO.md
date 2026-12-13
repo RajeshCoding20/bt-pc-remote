@@ -259,6 +259,35 @@ from screenshots (light/dark, dynamic colours on/off).
 
 ## Round 8: Release prep
 
+Plan approved 2026-12-13, one commit per step:
+- ~~**8a** release build works: build the R8-shrunk release, sign it with
+  the debug key for testing only, install it and go through every tab;
+  fix shrink rules if anything breaks.~~ Done in step 8a: nothing broke,
+  no rule changes needed (see CHANGELOG).
+- **8b** About screen (version, privacy policy link, "no data collected").
+- **8c** in-app Help (the four FAQ items below, plus System controls being
+  Windows-only), reached from Settings and the error dialogs.
+- **8d** splash screen, themed (monochrome) icon, icon check at small sizes.
+- **8e** edge to edge: landscape and camera cutout on every tab.
+- **8f** store pack in `store/`: title, short and full description, Data
+  Safety answers, screenshot list; version 1.0.0.
+- **8g** final power-button check, deferred: no Play Console account yet,
+  and a new personal account needs a 14-day closed test with 12+ testers
+  before production. Do 8g after that, just before going to production.
+
+Decisions:
+- Play Store title **"BT PC Remote: Keyboard & Mouse"** (30 chars); the
+  app name stays "BT PC Remote".
+- The **privacy policy lives in a public GitHub Gist, not the repo** (the
+  bt-pc-remote repo is going private). Source text:
+  `D:\bt-remote-privacy\PRIVACY.md`, outside the repo; its contact line is
+  still the placeholder `CONTACT_EMAIL_HERE`, which the user fills in
+  before publishing. Link the Gist page URL (not the Raw link) in the app
+  and in Play Console.
+- The user creates the release keystore and `keystore.properties`
+  themselves; passwords never go through Claude. Use Play App Signing
+  (the user's key is only the upload key).
+
 - **Privacy policy.** Required for Bluetooth permissions. Add an About
   screen with version and privacy policy link.
 - **Data Safety form:** "no data collected". Also a strength to state in

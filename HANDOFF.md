@@ -56,8 +56,20 @@ Also read: `CLAUDE.md` (project rules), `TODO.md` (agreed plan),
   That finishes Round 6.
 - **Round 7 (accessibility)** plan approved 2026-12-13 (decisions in
   TODO.md Round 7): 7a labels, 7b TalkBack and touchpad (Move pointer
-  mode), 7c contrast, 7d largest font. 7a-7d are done, so Round 7 is finished; Round 8 (release prep) is
-  next. Still open from Round 7: listening to TalkBack speak (7a/7b).
+  mode), 7c contrast, 7d largest font. 7a-7d are done, so Round 7 is finished. Round 8 (release prep)
+  plan approved 2026-12-13 (TODO.md Round 8); 8a is done, 8b (About
+  screen) is next. Testing the release build: `assembleRelease`, then
+  zipalign and apksigner from build-tools 36.0.0 with the debug key at
+  `D:\.android\.android\debug.keystore` (alias androiddebugkey,
+  password android). Same key as debug builds, so it installs over them
+  and keeps the data; reinstall the debug APK afterwards. Release strips
+  Log.d/i/w, so check state from the screen, not logcat. Before sending
+  keys to the PC, open a test window and confirm it is in front
+  (scratchpad `fg.ps1`), so nothing types into another window.
+  The user turns the phone's Bluetooth off overnight: turn it on to test
+  and off again after. Turning it on can leave Samsung's keyboard
+  service stuck; a phone restart (`adb reboot`, with the user's OK)
+  fixes it. Still open from Round 7: listening to TalkBack speak (7a/7b).
   Large-font check method (7d): `settings put system font_scale 2.0`
   plus `wm density 540` (the largest Display size here: keeps the
   screen 320dp wide), then a dump per screen and a script that lists

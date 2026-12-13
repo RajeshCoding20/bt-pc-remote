@@ -5,6 +5,32 @@ tracked in [TODO.md](TODO.md).
 
 ---
 
+## 2026-12-13: Round 8 plan; step 8a: release build checked
+
+- **Round 8 plan** recorded in TODO.md: 8a release build, 8b About,
+  8c Help, 8d splash and icon, 8e edge to edge, 8f store pack; 8g (the
+  power-button check) waits until there's a Play Console account and the
+  closed test has run. Store title "BT PC Remote: Keyboard & Mouse". The
+  privacy policy lives in a public GitHub Gist, not the repo (which is
+  going private).
+- **Release build with R8 shrinking** built (2.8 MB, no errors), signed
+  with the debug key for testing only, installed on the phone over the
+  debug build (settings and pairing kept).
+- Opened every tab, all three Controls sections, Settings and Devices: no
+  crash, one process throughout. Saved shortcuts, the paired PC's name and
+  the keyboard layout loaded.
+- Real input from the release build: a drag on the touchpad moved the
+  PC's pointer (278,634 → 374,634, then back left and down); Send Text
+  typed "btpcr8a" into a test window on the PC and the Keyboard tab's
+  Enter submitted it, received exactly.
+- No shrink-rule or code changes were needed. The app has no reflection
+  or JSON libraries; shortcuts are saved as plain text.
+- Not checked on the release build: the System actions (deferred to 8g),
+  Media keys, the pairing wizard.
+- During testing the phone's Bluetooth (off overnight) was turned on and
+  hit the Samsung "keyboard service stuck" state; a phone restart cleared
+  it. Afterwards: debug build reinstalled, Bluetooth off again.
+
 ## 2026-12-13: Round 7, step 7d: largest font size
 
 Checked every tab, Controls section, Settings, Devices and the Send Text
