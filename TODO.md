@@ -264,7 +264,8 @@ Plan approved 2026-12-13, one commit per step:
   the debug key for testing only, install it and go through every tab;
   fix shrink rules if anything breaks.~~ Done in step 8a: nothing broke,
   no rule changes needed (see CHANGELOG).
-- **8b** About screen (version, privacy policy link, "no data collected").
+- ~~**8b** About screen (version, privacy policy link, "no data collected").~~
+  Done in step 8b (see CHANGELOG).
 - **8c** in-app Help (the four FAQ items below, plus System controls being
   Windows-only), reached from Settings and the error dialogs.
 - **8d** splash screen, themed (monochrome) icon, icon check at small sizes.
@@ -283,7 +284,11 @@ Decisions:
   `D:\bt-remote-privacy\PRIVACY.md`, outside the repo; its contact line is
   still the placeholder `CONTACT_EMAIL_HERE`, which the user fills in
   before publishing. Link the Gist page URL (not the Raw link) in the app
-  and in Play Console.
+  and in Play Console. Published 2026-12-13 (account RajeshCoding20):
+  https://gist.github.com/RajeshCoding20/047962c92d0417e8b2d9a032633ad172
+  (`PRIVACY_POLICY_URL` in AboutScreen.kt). Edit it on the website or with
+  `gh gist edit`; the address stays the same. Still to do before release:
+  replace CONTACT_EMAIL_HERE in both the Gist and the local file.
 - The user creates the release keystore and `keystore.properties`
   themselves; passwords never go through Claude. Use Play App Signing
   (the user's key is only the upload key).

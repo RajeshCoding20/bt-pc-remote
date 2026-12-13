@@ -57,8 +57,9 @@ Also read: `CLAUDE.md` (project rules), `TODO.md` (agreed plan),
 - **Round 7 (accessibility)** plan approved 2026-12-13 (decisions in
   TODO.md Round 7): 7a labels, 7b TalkBack and touchpad (Move pointer
   mode), 7c contrast, 7d largest font. 7a-7d are done, so Round 7 is finished. Round 8 (release prep)
-  plan approved 2026-12-13 (TODO.md Round 8); 8a is done, 8b (About
-  screen) is next. Testing the release build: `assembleRelease`, then
+  plan approved 2026-12-13 (TODO.md Round 8); 8a and 8b are done, 8c
+  (Help screen) is next. GitHub CLI installed at
+  "C:\Program Files\GitHub CLI\gh.exe", signed in with gist scope. Testing the release build: `assembleRelease`, then
   zipalign and apksigner from build-tools 36.0.0 with the debug key at
   `D:\.android\.android\debug.keystore` (alias androiddebugkey,
   password android). Same key as debug builds, so it installs over them

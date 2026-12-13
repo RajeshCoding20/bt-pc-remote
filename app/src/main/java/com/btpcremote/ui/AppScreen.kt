@@ -75,6 +75,7 @@ import com.btpcremote.R
 import com.btpcremote.data.NavigationStyle
 import com.btpcremote.hid.isUsable
 import com.btpcremote.ui.navigation.AppDestination
+import com.btpcremote.ui.screens.AboutScreen
 import com.btpcremote.ui.screens.ControlsScreen
 import com.btpcremote.ui.screens.KeyboardScreen
 import com.btpcremote.ui.screens.MediaScreen
@@ -117,6 +118,7 @@ fun AppScreen(viewModel: AppViewModel = viewModel()) {
         DEVICES_ROUTE -> "Devices"
         PAIR_ROUTE -> "Pair a new PC"
         SETTINGS_ROUTE -> stringResource(R.string.tab_settings)
+        ABOUT_ROUTE -> "About"
         else -> null
     }
     val onDevices = currentRoute == DEVICES_ROUTE
@@ -604,8 +606,12 @@ fun AppScreen(viewModel: AppViewModel = viewModel()) {
                         onJigglerIntervalSecondsChange = viewModel::setJigglerIntervalSeconds,
                         onHapticsChange = viewModel::setHapticsEnabled,
                         onKeepScreenOnChange = viewModel::setKeepScreenOn,
-                        onThemeModeChange = viewModel::setThemeMode
+                        onThemeModeChange = viewModel::setThemeMode,
+                        onOpenAbout = { navController.navigate(ABOUT_ROUTE) { launchSingleTop = true } }
                     )
+                }
+                composable(ABOUT_ROUTE) {
+                    AboutScreen()
                 }
             }
             if (showEmptyState) {
@@ -633,5 +639,8 @@ const val PAIR_ROUTE = "pair"
 
 /** Settings: a full screen behind the top bar's gear since Round 6, not a tab. */
 const val SETTINGS_ROUTE = "settings"
+
+/** About: version and privacy policy, opened from Settings. */
+const val ABOUT_ROUTE = "about"
 
 private const val STATE_SETTLE_MS = 800L

@@ -5,6 +5,26 @@ tracked in [TODO.md](TODO.md).
 
 ---
 
+## 2026-12-13: Round 8, step 8b: About screen and privacy policy
+
+- **Privacy policy published** as a public GitHub Gist (not in the
+  source repo, which is going private):
+  https://gist.github.com/RajeshCoding20/047962c92d0417e8b2d9a032633ad172
+  It says the app has no internet access and collects nothing, lists what
+  stays on the phone (and that Android's own backup may copy settings),
+  the clipboard (read only on Paste) and each permission. Its contact line
+  is still a placeholder to fill in before release.
+- **About screen**, from a new "About" row at the bottom of Settings: app
+  name, version (read from the installed app), one line on what it does,
+  "No data collected", and a Privacy policy row that opens the Gist in the
+  browser (a message with the address if there's no browser).
+- Checked on the phone: the version shows 0.1.0; the row opens the Gist
+  (Firefox, never signed in to GitHub, shows the policy directly; the
+  phone's Chrome showed a GitHub sign-in page instead, apparently from
+  old GitHub login data there; fetched from the PC without signing in,
+  the page returns the policy); Back returns to Settings; fits at 2.0x
+  font.
+
 ## 2026-12-13: Round 8 plan; step 8a: release build checked
 
 - **Round 8 plan** recorded in TODO.md: 8a release build, 8b About,

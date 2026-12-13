@@ -8,6 +8,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Computer
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
@@ -47,7 +48,8 @@ fun SettingsScreen(
     onJigglerIntervalSecondsChange: (Int) -> Unit,
     onHapticsChange: (Boolean) -> Unit,
     onKeepScreenOnChange: (KeepScreenOn) -> Unit,
-    onThemeModeChange: (ThemeMode) -> Unit
+    onThemeModeChange: (ThemeMode) -> Unit,
+    onOpenAbout: () -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -150,6 +152,17 @@ fun SettingsScreen(
             ),
             selected = settings.navigationStyle,
             onSelect = onNavigationStyleChange
+        )
+        HorizontalDivider(modifier = Modifier.padding(top = 8.dp))
+
+        // ---- About ----
+        SettingsSectionHeader("About")
+        ListItem(
+            leadingContent = { Icon(Icons.Filled.Info, contentDescription = null) },
+            headlineContent = { Text("About") },
+            supportingContent = { Text("Version, privacy policy") },
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+            modifier = Modifier.clickable(onClick = onOpenAbout)
         )
     }
 }
