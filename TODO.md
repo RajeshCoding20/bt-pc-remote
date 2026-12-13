@@ -273,8 +273,10 @@ Plan approved 2026-12-13, one commit per step:
   Done in step 8d (see CHANGELOG).
 - ~~**8e** edge to edge: landscape and camera cutout on every tab.~~ Done in
   step 8e (see CHANGELOG).
-- **8f** store pack in `store/`: title, short and full description, Data
-  Safety answers, screenshot list; version 1.0.0.
+- ~~**8f** store pack in `store/`: title, short and full description, Data
+  Safety answers, screenshot list; version 1.0.0.~~ Done in step 8f (see
+  CHANGELOG). Still the user's: take the screenshots (connected, see
+  `store/screenshots.md`).
 - **8g** final power-button check, deferred: no Play Console account yet,
   and a new personal account needs a 14-day closed test with 12+ testers
   before production. Do 8g after that, just before going to production.

@@ -5,6 +5,27 @@ tracked in [TODO.md](TODO.md).
 
 ---
 
+## 2026-12-13: Round 8, step 8f: store pack, version 1.0.0
+
+- **Version 1.0.0** (versionCode stays 1: nothing has been uploaded yet).
+  About shows "Version 1.0.0".
+- **`store/listing.md`**: Play title "BT PC Remote: Keyboard & Mouse"
+  (30/30), short description (72/80), full description (1,927/4,000) by
+  tab, saying System controls are Windows-only and the rest works on Mac
+  and Linux too; "No data collected"; category Tools; privacy policy link.
+- **`store/play-console-answers.md`**: Data safety (collects and shares
+  nothing, and why), ads (none), app access (no login, with a note for
+  reviewers), content rating, target audience (18+), the foreground
+  service declaration text (connected device) and a permissions table.
+- **`store/screenshots.md`**: which 8 screenshots to take and how
+  (connected, dark theme, no personal details).
+- **`store/icon-512.png`** and **`store/feature-graphic.png`** (1024x500,
+  a simple draft) from the 1024 px `app Logo.jpg`.
+- **Sparkle removed** from the logo everywhere it's used: the app icon
+  (launcher, themed and older-Android images), the splash (same image)
+  and the store icon. It looked like Google Gemini's watermark for
+  generated images. `app Logo.jpg` is left as the untouched original.
+
 ## 2026-12-13: Round 8, step 8e: landscape and camera cutout
 
 Landscape on a phone (screen under 480 dp tall) used to leave the tabs
