@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -75,17 +76,20 @@ fun TouchpadScreen(
     // The Jiggler used to be the first row here; it's a keep-PC-awake
     // utility, not touchpad input, so it moved to the System tab.
     val haptic = LocalHapticFeedback.current
+    // Landscape: the buttons go in a column beside the pad, so the pad gets
+    // the full height instead of what's left under them (nothing, on a phone).
+    val sideButtons = LocalConfiguration.current.screenHeightDp < COMPACT_HEIGHT_DP
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(top = 16.dp, bottom = 16.dp)
+            .padding(top = if (sideButtons) 8.dp else 16.dp, bottom = if (sideButtons) 8.dp else 16.dp)
     ) {
         Row(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
-                .padding(bottom = 16.dp),
+                .padding(bottom = if (sideButtons) 0.dp else 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Column(
@@ -128,7 +132,20 @@ fun TouchpadScreen(
             }
 
             ScrollStrip(scrollSpeed = scrollSpeed, reverseScroll = reverseScroll)
+
+            if (sideButtons) {
+                Column(
+                    modifier = Modifier.width(SIDE_BUTTONS_WIDTH).fillMaxHeight(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (showPointerButtons) PointerButtons(mouseSpeed = mouseSpeed)
+                    ClickButton("Left Click", MouseButtons.LEFT, Modifier.weight(1f).fillMaxWidth())
+                    ClickButton("Right Click", MouseButtons.RIGHT, Modifier.weight(1f).fillMaxWidth())
+                }
+            }
         }
+
+        if (sideButtons) return@Column
 
         if (showPointerButtons) {
             PointerButtons(
@@ -148,22 +165,25 @@ fun TouchpadScreen(
                 .height(IntrinsicSize.Min),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Button(
-                modifier = Modifier.weight(1f).heightIn(min = 56.dp).fillMaxHeight(),
-                contentPadding = CLICK_BUTTON_PADDING,
-                onClick = { click(MouseButtons.LEFT) }
-            ) { Text("Left Click", textAlign = TextAlign.Center) }
-
-            Button(
-                modifier = Modifier.weight(1f).heightIn(min = 56.dp).fillMaxHeight(),
-                contentPadding = CLICK_BUTTON_PADDING,
-                onClick = { click(MouseButtons.RIGHT) }
-            ) { Text("Right Click", textAlign = TextAlign.Center) }
+            ClickButton("Left Click", MouseButtons.LEFT, Modifier.weight(1f).heightIn(min = 56.dp).fillMaxHeight())
+            ClickButton("Right Click", MouseButtons.RIGHT, Modifier.weight(1f).heightIn(min = 56.dp).fillMaxHeight())
         }
     }
 }
 
+@Composable
+private fun ClickButton(label: String, button: Byte, modifier: Modifier) {
+    Button(
+        modifier = modifier,
+        contentPadding = CLICK_BUTTON_PADDING,
+        onClick = { click(button) }
+    ) { Text(label, textAlign = TextAlign.Center) }
+}
+
 private val CLICK_BUTTON_PADDING = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+
+/** Landscape button column: wide enough for the four arrow buttons at 48dp. */
+private val SIDE_BUTTONS_WIDTH = 224.dp
 
 private fun click(button: Byte) {
     HidBridge.sendMouseReport(button, 0, 0, 0)

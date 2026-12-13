@@ -5,6 +5,26 @@ tracked in [TODO.md](TODO.md).
 
 ---
 
+## 2026-12-13: Round 8, step 8e: landscape and camera cutout
+
+Landscape on a phone (screen under 480 dp tall) used to leave the tabs
+almost no room: the title bar, banner and tab row took most of the height,
+and the Touchpad tab showed no pad at all. Portrait is unchanged.
+
+- **Tabs down the left side** in landscape (a navigation rail) instead of
+  across the top. Hidden, like the tab row, while typing on Send Text.
+- **Touchpad**: the pad gets the full height, with Left/Right Click (and
+  the arrow buttons, when on) in a column beside it.
+- **Shortcuts**: Add moves into the heading row next to Edit mode, so the
+  floating button doesn't sit over the few tiles that fit.
+- **Camera hole**: everything stays clear of it when it's at the side.
+- Checked on the phone, both ways round: every tab and Controls mode;
+  Media and Keyboard scroll to the rest; Add opens its dialog and is a
+  separate control from the Edit mode switch; Send Text with the keyboard
+  up; the content ends before the camera hole; Settings, Devices and Help
+  already worked. Portrait Touchpad and Shortcuts look as before. 63 unit
+  tests pass. Not checked: landscape with Menu navigation or large fonts.
+
 ## 2026-12-13: Round 8, step 8d: splash screen and icons
 
 - **Splash screen** (Android 12+): the logo on its own navy tile, on the

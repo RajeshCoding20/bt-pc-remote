@@ -23,6 +23,14 @@ import com.btpcremote.ui.screens.DevicesScreen
 import com.btpcremote.ui.screens.HelpScreen
 import com.btpcremote.ui.screens.PairingWizardScreen
 import kotlinx.coroutines.delay
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -253,7 +261,45 @@ fun AppScreen(viewModel: AppViewModel = viewModel()) {
                 navController.navigate(route) { launchSingleTop = true }
             }
         }
+        // Landscape on a phone: the tabs go down the left side instead of
+        // across the top, which left the tabs' content almost no height.
+        val compactHeight = LocalConfiguration.current.screenHeightDp < COMPACT_HEIGHT_DP
+        val showRail = compactHeight && !useHamburgerNav && !onFullScreen &&
+            !(imeVisible && currentRoute == AppDestination.SendText.route)
+        // Keeps everything clear of a camera hole at the side (landscape).
+        // In portrait it's at the top, where the status bar inset covers it.
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.surface)
+                .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
+        ) {
+        if (showRail) {
+            NavigationRail {
+                tabs.forEachIndexed { index, destination ->
+                    NavigationRailItem(
+                        selected = index == selectedTabIndex,
+                        onClick = { navController.navigate(destination.route) { launchSingleTop = true } },
+                        icon = { Icon(destination.icon, contentDescription = null) },
+                        label = {
+                            Text(
+                                stringResource(destination.labelRes),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    )
+                }
+            }
+        }
         Scaffold(
+            // The rail already sits clear of a side navigation bar.
+            modifier = Modifier
+                .weight(1f)
+                .then(
+                    if (showRail) Modifier.consumeWindowInsets(WindowInsets.systemBars.only(WindowInsetsSides.Start))
+                    else Modifier
+                ),
             topBar = {
                 // Landscape + keyboard on Send Text: the ~64dp title bar would
                 // leave the text box almost nothing (see SendTextScreen's
@@ -372,7 +418,7 @@ fun AppScreen(viewModel: AppViewModel = viewModel()) {
                             onDismiss = viewModel::dismissBatteryHint
                         )
                     }
-                    if (!useHamburgerNav && !hideTabsForIme && !onFullScreen) {
+                    if (!useHamburgerNav && !hideTabsForIme && !onFullScreen && !compactHeight) {
                         val onTabClick = { destination: AppDestination ->
                             navController.navigate(destination.route) { launchSingleTop = true }
                         }
@@ -643,6 +689,7 @@ fun AppScreen(viewModel: AppViewModel = viewModel()) {
                 )
             }
           }
+        }
         }
     }
 

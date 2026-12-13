@@ -33,6 +33,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -147,6 +148,9 @@ fun ShortcutsScreen(
     val halfTileDp = (LocalConfiguration.current.screenWidthDp - 40) / 2
     val columns = if (LocalDensity.current.fontScale >= 1.5f || (editMode && halfTileDp < 3 * 48 + 24)) 1 else 2
 
+    // Landscape: the floating Add button would sit over the few tiles that
+    // fit, so Add goes in the heading row instead.
+    val addInHeader = LocalConfiguration.current.screenHeightDp < COMPACT_HEIGHT_DP
     Box(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
@@ -166,18 +170,29 @@ fun ShortcutsScreen(
                     style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier.align(Alignment.CenterVertically).semantics { heading() }
                 )
-                // The whole row flips the switch, the words too (Round 7).
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier
-                        .align(Alignment.CenterVertically)
-                        .clip(MaterialTheme.shapes.small)
-                        .toggleable(value = editMode, role = Role.Switch, onValueChange = { editMode = it })
-                        .padding(start = 8.dp)
+                    modifier = Modifier.align(Alignment.CenterVertically)
                 ) {
-                    Text("Edit mode", style = MaterialTheme.typography.bodyMedium)
-                    Switch(checked = editMode, onCheckedChange = null)
+                    // The whole row flips the switch, the words too (Round 7).
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier
+                            .clip(MaterialTheme.shapes.small)
+                            .toggleable(value = editMode, role = Role.Switch, onValueChange = { editMode = it })
+                            .padding(start = 8.dp)
+                    ) {
+                        Text("Edit mode", style = MaterialTheme.typography.bodyMedium)
+                        Switch(checked = editMode, onCheckedChange = null)
+                    }
+                    if (addInHeader) {
+                        FilledTonalButton(onClick = { showAddDialog = true }) {
+                            Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Text("Add", modifier = Modifier.padding(start = 8.dp))
+                        }
+                    }
                 }
             }
             Text(
@@ -200,7 +215,7 @@ fun ShortcutsScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 // Room under the last tiles so the Add button never covers them.
-                contentPadding = PaddingValues(bottom = 88.dp)
+                contentPadding = PaddingValues(bottom = if (addInHeader) 16.dp else 88.dp)
             ) {
                 itemsIndexed(shortcuts, key = { _, s -> s.id }) { index, shortcut ->
                     ShortcutTile(
@@ -230,7 +245,7 @@ fun ShortcutsScreen(
                 }
             }
         }
-        ExtendedFloatingActionButton(
+        if (!addInHeader) ExtendedFloatingActionButton(
             onClick = { showAddDialog = true },
             icon = { Icon(Icons.Filled.Add, contentDescription = null) },
             text = { Text("Add") },
