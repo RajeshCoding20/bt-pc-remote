@@ -57,8 +57,10 @@ Also read: `CLAUDE.md` (project rules), `TODO.md` (agreed plan),
 - **Round 7 (accessibility)** plan approved 2026-12-13 (decisions in
   TODO.md Round 7): 7a labels, 7b TalkBack and touchpad (Move pointer
   mode), 7c contrast, 7d largest font. 7a-7d are done, so Round 7 is finished. Round 8 (release prep)
-  plan approved 2026-12-13 (TODO.md Round 8); 8a, 8b and 8c are done,
-  8d (splash screen and icon) is next. GitHub CLI installed at
+  plan approved 2026-12-13 (TODO.md Round 8); 8a to 8d are done, 8e
+  (edge to edge: landscape and camera cutout) is next. Launch can be
+  checked frame by frame: screenrecord on the phone, then the ffmpeg that
+  comes with Python's imageio_ffmpeg package. GitHub CLI installed at
   "C:\Program Files\GitHub CLI\gh.exe", signed in with gist scope. Testing the release build: `assembleRelease`, then
   zipalign and apksigner from build-tools 36.0.0 with the debug key at
   `D:\.android\.android\debug.keystore` (alias androiddebugkey,

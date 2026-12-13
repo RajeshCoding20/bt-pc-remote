@@ -1,0 +1,8 @@
+<resources>
+    <!-- Dark version of values-v31/themes.xml. -->
+    <style name="Theme.BtPcRemote" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowSplashScreenBackground">@android:color/system_neutral1_900</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/ic_launcher_background</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_foreground</item>
+    </style>
+</resources>

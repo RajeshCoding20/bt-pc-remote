@@ -4,6 +4,9 @@ import android.graphics.Color as AndroidColor
 import android.app.UiModeManager
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
+import android.view.View
+import android.view.ViewTreeObserver
 import android.view.WindowManager
 import androidx.activity.SystemBarStyle
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -41,11 +44,32 @@ private object NoHaptics : HapticFeedback {
 
 // enableEdgeToEdge()'s own default scrims for 3-button navigation.
 private val LIGHT_SCRIM = AndroidColor.argb(0xe6, 0xFF, 0xFF, 0xFF)
+private const val MAX_SPLASH_HOLD_MS = 1_000L
+
 private val DARK_SCRIM = AndroidColor.argb(0x80, 0x1b, 0x1b, 0x1b)
 
 class MainActivity : ComponentActivity() {
 
     private val viewModel: AppViewModel by viewModels()
+
+    /**
+     * Holds the launch splash (Android 12+; the plain launch window before
+     * that) until settings are read, instead of showing a blank frame
+     * between it and the app. Given up after [MAX_SPLASH_HOLD_MS] so a
+     * slow read can't keep it forever.
+     */
+    private fun keepSplashUntilSettingsLoad() {
+        val content = findViewById<View>(android.R.id.content)
+        val start = SystemClock.uptimeMillis()
+        content.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
+            override fun onPreDraw(): Boolean {
+                val ready = viewModel.loadedSettings.value != null ||
+                    SystemClock.uptimeMillis() - start > MAX_SPLASH_HOLD_MS
+                if (ready) content.viewTreeObserver.removeOnPreDrawListener(this)
+                return ready
+            }
+        })
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Draw behind the system bars on every Android version (Android 15+
@@ -53,6 +77,7 @@ class MainActivity : ComponentActivity() {
         // on-screen keyboard's - are reported consistently to Compose.
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        keepSplashUntilSettingsLoad()
         setContent {
             // Null until DataStore is read (a split second). Nothing is drawn
             // until then, so a forced Light/Dark theme doesn't first flash

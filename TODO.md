@@ -269,7 +269,8 @@ Plan approved 2026-12-13, one commit per step:
 - ~~**8c** in-app Help (the four FAQ items below, plus System controls being
   Windows-only), reached from Settings and the error dialogs.~~ Done in
   step 8c (see CHANGELOG).
-- **8d** splash screen, themed (monochrome) icon, icon check at small sizes.
+- ~~**8d** splash screen, themed (monochrome) icon, icon check at small sizes.~~
+  Done in step 8d (see CHANGELOG).
 - **8e** edge to edge: landscape and camera cutout on every tab.
 - **8f** store pack in `store/`: title, short and full description, Data
   Safety answers, screenshot list; version 1.0.0.

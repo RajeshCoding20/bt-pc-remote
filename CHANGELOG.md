@@ -5,6 +5,30 @@ tracked in [TODO.md](TODO.md).
 
 ---
 
+## 2026-12-13: Round 8, step 8d: splash screen and icons
+
+- **Splash screen** (Android 12+): the logo on its own navy tile, on the
+  same background colour the app then draws (light or dark), instead of
+  the logo on a plain grey that didn't match the app.
+- **No blank frames at launch**: the splash now stays up until settings are
+  read (at most 1 second), then the app appears directly. Before, a
+  blank grey screen showed for a moment in between.
+- **Themed icon** (Android 13+): a one-colour version of the logo, used
+  when the phone's launcher tints app icons to match the wallpaper.
+- **Status bar icon**: its own icon, the logo filling the space without
+  the small sparkle (which showed as a stray dot). Before, it used the
+  full launcher image, so the logo came out tiny.
+- **Bigger logo in the app icon**: the Bluetooth sign and arrow are 25%
+  larger (about 70% of the visible icon instead of 56%), still well
+  inside the area no launcher crops (102 px of 132 px from the centre at
+  the largest size). The small sparkle stays where it was, since it
+  already sits at the edge.
+- Checked on the phone: launch recorded frame by frame in dark and light
+  mode; status bar icon in a screenshot; the new icon in the app list and
+  on the splash; launcher and themed icons previewed down to 48 px.
+  Android 9 to 11 keep the plain launch window (no phone here to test
+  a change). 63 unit tests pass; release build OK.
+
 ## 2026-12-13: Round 8, step 8c: Help screen
 
 - **Help screen** with five short answers: the PC doesn't see the phone,

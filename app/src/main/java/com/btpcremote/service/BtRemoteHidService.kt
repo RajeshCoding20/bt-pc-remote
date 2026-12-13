@@ -312,7 +312,7 @@ class BtRemoteHidService : LifecycleService() {
             .setContentTitle(title)
             // The launcher icon's foreground layer is a white glyph on a
             // transparent background - the shape a status-bar icon needs.
-            .setSmallIcon(R.mipmap.ic_launcher_foreground)
+            .setSmallIcon(R.drawable.ic_stat_remote)
             .setContentIntent(openAppIntent)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
