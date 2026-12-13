@@ -5,6 +5,24 @@ tracked in [TODO.md](TODO.md).
 
 ---
 
+## 2026-12-13: Round 8, step 8c: Help screen
+
+- **Help screen** with five short answers: the PC doesn't see the phone,
+  connected but nothing types, wrong characters (keyboard layout), the
+  Samsung "keyboard service is stuck" problem, and which computers work
+  (System controls and Windows shortcuts are Windows-only; the rest is a
+  standard Bluetooth keyboard and mouse).
+- Buttons straight to the fix: Pair a new PC, Open Devices, and Keyboard
+  layout (opens Settings at the top, where the layout row is).
+- Reached from a new "Help" row in Settings (section now "Help & about")
+  and a "More help" button in the connection problem dialog.
+- Checked on the phone: all sections show; each button opens the right
+  screen and Back returns; fits at 2.0x font, no target under 48 dp.
+  Not seen on the phone: the dialog's "More help" button (the dialog only
+  appears for a stuck service, an unsupported phone or no Bluetooth).
+  The Mac and Linux statement follows the plan; Mac and Linux are still
+  untested (see HANDOFF).
+
 ## 2026-12-13: Round 8, step 8b: About screen and privacy policy
 
 - **Privacy policy published** as a public GitHub Gist (not in the

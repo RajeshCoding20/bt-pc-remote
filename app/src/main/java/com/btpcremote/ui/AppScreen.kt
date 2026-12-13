@@ -20,6 +20,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.btpcremote.hid.ConnectionState
 import com.btpcremote.hid.ErrorKind
 import com.btpcremote.ui.screens.DevicesScreen
+import com.btpcremote.ui.screens.HelpScreen
 import com.btpcremote.ui.screens.PairingWizardScreen
 import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.Arrangement
@@ -119,6 +120,7 @@ fun AppScreen(viewModel: AppViewModel = viewModel()) {
         PAIR_ROUTE -> "Pair a new PC"
         SETTINGS_ROUTE -> stringResource(R.string.tab_settings)
         ABOUT_ROUTE -> "About"
+        HELP_ROUTE -> "Help"
         else -> null
     }
     val onDevices = currentRoute == DEVICES_ROUTE
@@ -136,6 +138,7 @@ fun AppScreen(viewModel: AppViewModel = viewModel()) {
         ActivityResultContracts.StartActivityForResult()
     ) { /* The adapter broadcast moves the state on; nothing to do here. */ }
     fun openDevices() = navController.navigate(DEVICES_ROUTE) { launchSingleTop = true }
+    fun openHelp() = navController.navigate(HELP_ROUTE) { launchSingleTop = true }
     fun runFix(f: ConnectionFix) {
         when (f) {
             ConnectionFix.TurnOnBluetooth -> try {
@@ -607,7 +610,22 @@ fun AppScreen(viewModel: AppViewModel = viewModel()) {
                         onHapticsChange = viewModel::setHapticsEnabled,
                         onKeepScreenOnChange = viewModel::setKeepScreenOn,
                         onThemeModeChange = viewModel::setThemeMode,
-                        onOpenAbout = { navController.navigate(ABOUT_ROUTE) { launchSingleTop = true } }
+                        onOpenAbout = { navController.navigate(ABOUT_ROUTE) { launchSingleTop = true } },
+                        onOpenHelp = ::openHelp
+                    )
+                }
+                composable(HELP_ROUTE) {
+                    HelpScreen(
+                        onPairNew = { navController.navigate(PAIR_ROUTE) { launchSingleTop = true } },
+                        onOpenDevices = ::openDevices,
+                        // A fresh Settings, scrolled to the top where the
+                        // layout row is (going back to the one Help was
+                        // opened from left it scrolled to the bottom).
+                        onOpenKeyboardLayout = {
+                            navController.navigate(SETTINGS_ROUTE) {
+                                popUpTo(SETTINGS_ROUTE) { inclusive = true }
+                            }
+                        }
                     )
                 }
                 composable(ABOUT_ROUTE) {
@@ -628,7 +646,13 @@ fun AppScreen(viewModel: AppViewModel = viewModel()) {
         }
     }
 
-    helpKind?.let { kind -> ConnectionHelpDialog(kind = kind, onDismiss = { helpKind = null }) }
+    helpKind?.let { kind ->
+        ConnectionHelpDialog(
+            kind = kind,
+            onDismiss = { helpKind = null },
+            onMoreHelp = { helpKind = null; openHelp() }
+        )
+    }
 }
 
 /** Devices is a full screen reached from the chip / Settings, not a tab. */
@@ -642,5 +666,8 @@ const val SETTINGS_ROUTE = "settings"
 
 /** About: version and privacy policy, opened from Settings. */
 const val ABOUT_ROUTE = "about"
+
+/** Help: answers to common problems, opened from Settings and error dialogs. */
+const val HELP_ROUTE = "help"
 
 private const val STATE_SETTLE_MS = 800L

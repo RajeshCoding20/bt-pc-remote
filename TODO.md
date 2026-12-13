@@ -266,8 +266,9 @@ Plan approved 2026-12-13, one commit per step:
   no rule changes needed (see CHANGELOG).
 - ~~**8b** About screen (version, privacy policy link, "no data collected").~~
   Done in step 8b (see CHANGELOG).
-- **8c** in-app Help (the four FAQ items below, plus System controls being
-  Windows-only), reached from Settings and the error dialogs.
+- ~~**8c** in-app Help (the four FAQ items below, plus System controls being
+  Windows-only), reached from Settings and the error dialogs.~~ Done in
+  step 8c (see CHANGELOG).
 - **8d** splash screen, themed (monochrome) icon, icon check at small sizes.
 - **8e** edge to edge: landscape and camera cutout on every tab.
 - **8f** store pack in `store/`: title, short and full description, Data

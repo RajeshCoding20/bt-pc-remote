@@ -183,7 +183,7 @@ private fun statusIcon(state: ConnectionState): ImageVector = when (state) {
 
 /** Explains the errors no button can fix. */
 @Composable
-fun ConnectionHelpDialog(kind: ErrorKind, onDismiss: () -> Unit) {
+fun ConnectionHelpDialog(kind: ErrorKind, onDismiss: () -> Unit, onMoreHelp: () -> Unit) {
     val (title, body) = when (kind) {
         ErrorKind.SERVICE_STUCK ->
             "Bluetooth keyboard service is stuck" to
@@ -205,7 +205,8 @@ fun ConnectionHelpDialog(kind: ErrorKind, onDismiss: () -> Unit) {
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = { Text(body) },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("OK") } }
+        confirmButton = { TextButton(onClick = onDismiss) { Text("OK") } },
+        dismissButton = { TextButton(onClick = onMoreHelp) { Text("More help") } }
     )
 }
 

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Help
 import androidx.compose.material.icons.filled.Computer
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.HorizontalDivider
@@ -49,7 +50,8 @@ fun SettingsScreen(
     onHapticsChange: (Boolean) -> Unit,
     onKeepScreenOnChange: (KeepScreenOn) -> Unit,
     onThemeModeChange: (ThemeMode) -> Unit,
-    onOpenAbout: () -> Unit
+    onOpenAbout: () -> Unit,
+    onOpenHelp: () -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -155,8 +157,15 @@ fun SettingsScreen(
         )
         HorizontalDivider(modifier = Modifier.padding(top = 8.dp))
 
-        // ---- About ----
-        SettingsSectionHeader("About")
+        // ---- Help & about ----
+        SettingsSectionHeader("Help & about")
+        ListItem(
+            leadingContent = { Icon(Icons.AutoMirrored.Filled.Help, contentDescription = null) },
+            headlineContent = { Text("Help") },
+            supportingContent = { Text("PC doesn't see the phone, nothing types, wrong characters") },
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+            modifier = Modifier.clickable(onClick = onOpenHelp)
+        )
         ListItem(
             leadingContent = { Icon(Icons.Filled.Info, contentDescription = null) },
             headlineContent = { Text("About") },
